@@ -9,6 +9,7 @@ import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
@@ -38,6 +39,7 @@ public class PlayerActivity extends Activity {
     private AspectFrameLayout container;
     private SurfaceView surface;
     private View controls;
+    private View centreRow;
     private LinearLayout errorBox;
     private TextView title, errorText, timePos, timeDur, liveBadge, btnAudio, btnQuality, btnAspect, btnFav;
     private ImageButton btnPlay;
@@ -45,6 +47,18 @@ public class PlayerActivity extends Activity {
     private SeekBar seek;
     private ProgressBar buffering;
     private View seekRow;
+    private TextView btnSpeed, btnSub;
+    private View levelBox;
+    private TextView levelText;
+    private ProgressBar levelBar;
+    private float speed = 1f;
+    private android.media.AudioManager audioMgr;
+    private float brightness = -1f;
+    private android.view.GestureDetector gestures;
+    private boolean swiping;
+    private float downY, downX;
+    private float swipeStartValue;
+    private boolean swipeIsBrightness;
 
     private String url, name, sourceId, key, streamId;
     private boolean vod;
@@ -98,6 +112,26 @@ public class PlayerActivity extends Activity {
         seek = findViewById(R.id.seek);
         buffering = findViewById(R.id.buffering);
         seekRow = findViewById(R.id.seek_row);
+        btnSpeed = findViewById(R.id.btn_speed);
+        btnSub = findViewById(R.id.btn_sub);
+        levelBox = findViewById(R.id.level_box);
+        centreRow = findViewById(R.id.centre_row);
+
+        // keep the control rows clear of the system navigation bar (gesture or 3-button)
+        final View bottomControls = findViewById(R.id.bottom_controls);
+        if (bottomControls != null) {
+            bottomControls.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                    int pad = (int) (16 * getResources().getDisplayMetrics().density);
+                    v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(),
+                            pad + insets.getSystemWindowInsetBottom());
+                    return insets;
+                }
+            });
+        }
+        levelText = findViewById(R.id.level_text);
+        levelBar = findViewById(R.id.level_bar);
+        audioMgr = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
 
         title.setText(name);
         container.setMode(store.aspect());
@@ -128,6 +162,19 @@ public class PlayerActivity extends Activity {
         findViewById(R.id.btn_mode).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showMode(); }
         });
+        findViewById(R.id.btn_back10).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { seekBy(-10000); }
+        });
+        findViewById(R.id.btn_fwd10).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { seekBy(10000); }
+        });
+        btnSpeed.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showSpeed(); }
+        });
+        btnSub.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showSubtitles(); }
+        });
+        installGestures();
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
                 if (fromUser && player != null) {
@@ -149,6 +196,7 @@ public class PlayerActivity extends Activity {
 
     private void start(String target) {
         errorBox.setVisibility(View.GONE);
+        if (centreRow != null) centreRow.setVisibility(View.VISIBLE);
         buffering.setVisibility(View.VISIBLE);
         if (player != null) {
             player.release();
@@ -188,6 +236,7 @@ public class PlayerActivity extends Activity {
                 if (candIndex + 1 < candidates.size()) {
                     candIndex++;
                     errorBox.setVisibility(View.GONE);
+                    if (centreRow != null) centreRow.setVisibility(View.VISIBLE);
                     buffering.setVisibility(View.VISIBLE);
                     player.setMediaItem(MediaItem.fromUri(candidates.get(candIndex)));
                     player.prepare();
@@ -195,6 +244,7 @@ public class PlayerActivity extends Activity {
                     return;
                 }
                 errorBox.setVisibility(View.VISIBLE);
+                if (centreRow != null) centreRow.setVisibility(View.GONE);
                 String msg = cur;
                 boolean sslNow = msg.toLowerCase().contains("ssl") || msg.toLowerCase().contains("handshake")
                         || msg.toLowerCase().contains("cert");
@@ -295,6 +345,174 @@ public class PlayerActivity extends Activity {
         controls.setVisibility(show ? View.VISIBLE : View.GONE);
         if (show) scheduleHide();
         else handler.removeCallbacks(hideControls);
+    }
+
+    private void seekBy(long ms) {
+        if (player == null) return;
+        long target = player.getCurrentPosition() + ms;
+        long dur = player.getDuration();
+        if (dur > 0) target = Math.max(0, Math.min(dur, target));
+        else target = Math.max(0, target);
+        player.seekTo(target);
+        updateProgress();
+        showControls(true);
+    }
+
+    private void showSpeed() {
+        if (player == null) return;
+        final float[] values = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f};
+        String[] labels = new String[values.length];
+        int checked = 2;
+        for (int i = 0; i < values.length; i++) {
+            labels[i] = values[i] == 1f ? "عادي" : values[i] + "x";
+            if (Math.abs(values[i] - speed) < 0.01f) checked = i;
+        }
+        Ui.dialog(this).setTitle(R.string.speed)
+                .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        speed = values[which];
+                        player.setPlaybackParameters(new androidx.media3.common.PlaybackParameters(speed));
+                        btnSpeed.setText(speed == 1f ? getString(R.string.speed) : speed + "x");
+                        d.dismiss();
+                    }
+                }).show();
+    }
+
+    private void showSubtitles() {
+        if (player == null) return;
+        final List<Tracks.Group> groups = new ArrayList<>();
+        final List<Integer> indexes = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int i = 0; i < g.length; i++) {
+                Format f = g.getTrackFormat(i);
+                String label = f.label != null ? f.label : (f.language != null ? f.language : "ترجمة " + (i + 1));
+                labels.add(label);
+                groups.add(g);
+                indexes.add(i);
+            }
+        }
+        if (labels.isEmpty()) {
+            Ui.toast(this, getString(R.string.no_subtitles));
+            return;
+        }
+        labels.add(0, getString(R.string.subtitles_off));
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle(R.string.subtitles)
+                .setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        TrackSelectionParameters.Builder p = player.getTrackSelectionParameters().buildUpon();
+                        if (which == 0) {
+                            p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
+                            p.clearOverridesOfType(C.TRACK_TYPE_TEXT);
+                            btnSub.setText(R.string.subtitles);
+                        } else {
+                            int idx = which - 1;
+                            p.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
+                            p.setOverrideForType(new TrackSelectionOverride(groups.get(idx).getMediaTrackGroup(), indexes.get(idx)));
+                            btnSub.setText(R.string.subtitles_on);
+                        }
+                        player.setTrackSelectionParameters(p.build());
+                    }
+                }).show();
+    }
+
+    private void installGestures() {
+        gestures = new android.view.GestureDetector(this, new android.view.GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onSingleTapConfirmed(android.view.MotionEvent e) {
+                showControls(controls.getVisibility() != View.VISIBLE);
+                return true;
+            }
+
+            @Override public boolean onDoubleTap(android.view.MotionEvent e) {
+                float x = e.getX();
+                float w = container.getWidth();
+                if (x < w * 0.35f) seekBy(-10000);
+                else if (x > w * 0.65f) seekBy(10000);
+                else togglePlay();
+                return true;
+            }
+        });
+        container.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v, android.view.MotionEvent e) {
+                gestures.onTouchEvent(e);
+                switch (e.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_DOWN:
+                        downY = e.getY();
+                        downX = e.getX();
+                        swiping = false;
+                        swipeIsBrightness = e.getX() < v.getWidth() / 2f;
+                        swipeStartValue = swipeIsBrightness ? currentBrightness() : currentVolume();
+                        return true;
+                    case android.view.MotionEvent.ACTION_MOVE:
+                        float dy = downY - e.getY();
+                        float dx = Math.abs(e.getX() - downX);
+                        if (!swiping && Math.abs(dy) > dp(28) && Math.abs(dy) > dx) swiping = true;
+                        if (swiping) {
+                            float span = Math.max(1f, v.getHeight() * 0.7f);
+                            float delta = dy / span;
+                            if (swipeIsBrightness) setBrightness(swipeStartValue + delta);
+                            else setVolume(swipeStartValue + delta);
+                            return true;
+                        }
+                        return true;
+                    case android.view.MotionEvent.ACTION_UP:
+                    case android.view.MotionEvent.ACTION_CANCEL:
+                        if (swiping) hideLevelSoon();
+                        swiping = false;
+                        return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    private float currentBrightness() {
+        if (brightness >= 0) return brightness;
+        float w = getWindow().getAttributes().screenBrightness;
+        return w >= 0 ? w : 0.5f;
+    }
+
+    private void setBrightness(float value) {
+        brightness = Math.max(0.05f, Math.min(1f, value));
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.screenBrightness = brightness;
+        getWindow().setAttributes(lp);
+        showLevel(getString(R.string.brightness), Math.round(brightness * 100));
+    }
+
+    private float currentVolume() {
+        int max = audioMgr.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+        int cur = audioMgr.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+        return max <= 0 ? 0 : (float) cur / max;
+    }
+
+    private void setVolume(float value) {
+        int max = audioMgr.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+        int v = Math.round(Math.max(0f, Math.min(1f, value)) * max);
+        audioMgr.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v, 0);
+        showLevel(getString(R.string.volume), max <= 0 ? 0 : Math.round(v * 100f / max));
+    }
+
+    private void showLevel(String label, int percent) {
+        levelText.setText(label + " " + percent + "%");
+        levelBar.setProgress(percent);
+        levelBox.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(hideLevel);
+    }
+
+    private final Runnable hideLevel = new Runnable() {
+        @Override public void run() { levelBox.setVisibility(View.GONE); }
+    };
+
+    private void hideLevelSoon() {
+        handler.removeCallbacks(hideLevel);
+        handler.postDelayed(hideLevel, 900);
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
     private void scheduleHide() {
@@ -454,6 +672,32 @@ public class PlayerActivity extends Activity {
     public void onConfigurationChanged(android.content.res.Configuration cfg) {
         super.onConfigurationChanged(cfg);
         updateFullscreenIcon();
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        enterMiniPlayer();
+    }
+
+    /** Automatic mini player: shrinks into a floating window while playback continues (Android 8+). */
+    private void enterMiniPlayer() {
+        if (android.os.Build.VERSION.SDK_INT < 26) return;
+        if (player == null || !player.isPlaying()) return;
+        if (isInPictureInPictureMode()) return;
+        try {
+            android.app.PictureInPictureParams.Builder b = new android.app.PictureInPictureParams.Builder();
+            b.setAspectRatio(new android.util.Rational(16, 9));
+            enterPictureInPictureMode(b.build());
+        } catch (Exception ignored) { }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean inPip, android.content.res.Configuration cfg) {
+        super.onPictureInPictureModeChanged(inPip, cfg);
+        if (controls != null) controls.setVisibility(inPip ? View.GONE : View.VISIBLE);
+        if (levelBox != null) levelBox.setVisibility(View.GONE);
+        if (!inPip) showControls(true);
     }
 
     @Override

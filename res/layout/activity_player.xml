@@ -26,6 +26,35 @@
         android:indeterminateTint="@color/accent" />
 
     <LinearLayout
+        android:id="@+id/level_box"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal|top"
+        android:layout_marginTop="90dp"
+        android:background="@drawable/bg_pill_dark"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:padding="16dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/level_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text"
+            android:textSize="14sp"
+            android:fontFamily="sans-serif-medium" />
+
+        <ProgressBar
+            android:id="@+id/level_bar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="140dp"
+            android:layout_height="6dp"
+            android:layout_marginTop="8dp"
+            android:max="100" />
+    </LinearLayout>
+
+    <LinearLayout
         android:id="@+id/controls"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -94,11 +123,33 @@
             android:layout_weight="1" />
 
         <LinearLayout
+            android:id="@+id/bottom_controls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_bottom_gradient"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingTop="30dp"
+            android:paddingBottom="16dp">
+
+        <LinearLayout
+            android:id="@+id/centre_row"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
             android:orientation="horizontal"
             android:gravity="center_vertical">
+
+            <ImageButton
+                android:id="@+id/btn_back10"
+                android:layout_width="@dimen/player_control"
+                android:layout_height="@dimen/player_control"
+                android:layout_marginEnd="18dp"
+                android:background="@drawable/bg_pill_dark"
+                android:src="@drawable/ic_back10"
+                android:contentDescription="@string/skip_back"
+                android:padding="12dp" />
 
             <ImageButton
                 android:id="@+id/btn_play"
@@ -108,22 +159,17 @@
                 android:src="@drawable/ic_pause"
                 android:contentDescription="@string/play"
                 android:padding="12dp" />
+
+            <ImageButton
+                android:id="@+id/btn_fwd10"
+                android:layout_width="@dimen/player_control"
+                android:layout_height="@dimen/player_control"
+                android:layout_marginStart="18dp"
+                android:background="@drawable/bg_pill_dark"
+                android:src="@drawable/ic_fwd10"
+                android:contentDescription="@string/skip_forward"
+                android:padding="12dp" />
         </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/bg_bottom_gradient"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp"
-            android:paddingTop="30dp"
-            android:paddingBottom="16dp">
 
             <LinearLayout
                 android:id="@+id/seek_row"
@@ -209,6 +255,28 @@
                     android:textSize="@dimen/text_small"
                     android:focusable="true" />
 
+</LinearLayout>            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="8dp">
+
+                <TextView
+                    android:id="@+id/btn_sub"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_button_secondary"
+                    android:gravity="center"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="10dp"
+                    android:text="@string/subtitles"
+                    android:textColor="@color/text"
+                    android:textSize="@dimen/text_small"
+                    android:focusable="true" />
+
                 <TextView
                     android:id="@+id/btn_mode"
                     android:layout_width="0dp"
@@ -238,7 +306,21 @@
                     android:textColor="@color/text"
                     android:textSize="@dimen/text_small"
                     android:focusable="true" />
-            </LinearLayout>
+                            <TextView
+                    android:id="@+id/btn_speed"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_button_secondary"
+                    android:gravity="center"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="10dp"
+                    android:text="@string/speed"
+                    android:textColor="@color/text"
+                    android:textSize="@dimen/text_small"
+                    android:focusable="true" />
+
         </LinearLayout>
     </LinearLayout>
 

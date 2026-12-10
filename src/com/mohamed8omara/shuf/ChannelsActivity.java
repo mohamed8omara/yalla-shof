@@ -15,6 +15,7 @@ import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -42,6 +43,9 @@ public class ChannelsActivity extends Activity {
     private Store store;
     private Source source;
     private ListView list;
+    private ImageButton btnReload;
+    private int pendingScroll = -1;
+    private boolean loading;
     private RowAdapter adapter;
     private ProgressBar progress;
     private TextView status;
@@ -107,6 +111,10 @@ public class ChannelsActivity extends Activity {
         });
         findViewById(R.id.btn_refresh).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { load(true); }
+        });
+        btnReload = findViewById(R.id.btn_reload);
+        btnReload.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { reloadPlaylist(); }
         });
         findViewById(R.id.btn_settings).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { startActivity(new Intent(ChannelsActivity.this, SettingsActivity.class)); }
@@ -211,6 +219,26 @@ public class ChannelsActivity extends Activity {
         }
     }
 
+    /** Reloads the playlist from the source, keeps the current category, list position and favourites. */
+    private void reloadPlaylist() {
+        if (loading) return;
+        pendingScroll = list.getFirstVisiblePosition();
+        loading = true;
+        btnReload.setEnabled(false);
+        android.view.animation.Animation spin = android.view.animation.AnimationUtils.loadAnimation(this, R.anim.spin);
+        btnReload.startAnimation(spin);
+        status.setVisibility(View.VISIBLE);
+        status.setText(R.string.reloading);
+        load(true);
+    }
+
+    private void stopReloadAnimation() {
+        loading = false;
+        if (btnReload == null) return;
+        btnReload.clearAnimation();
+        btnReload.setEnabled(true);
+    }
+
     private void load(final boolean force) {
         if (!force) {
             Store.Playlist cached = store.loadPlaylist(source.id);
@@ -234,6 +262,8 @@ public class ChannelsActivity extends Activity {
                             progress.setVisibility(View.GONE);
                             status.setVisibility(View.GONE);
                             apply(fp);
+                            stopReloadAnimation();
+                            Ui.toast(ChannelsActivity.this, getString(R.string.reload_failed));
                         }
                     });
                 } catch (final Exception e) {
@@ -243,6 +273,7 @@ public class ChannelsActivity extends Activity {
                             status.setVisibility(View.VISIBLE);
                             status.setText(getString(R.string.loading_failed) + " — "
                                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+                            stopReloadAnimation();
                         }
                     });
                 }
@@ -315,6 +346,13 @@ public class ChannelsActivity extends Activity {
         categories.addAll(p.categories);
         buildCats();
         filter();
+        if (pendingScroll > 0) {
+            final int keep = pendingScroll;
+            pendingScroll = -1;
+            list.post(new Runnable() {
+                @Override public void run() { list.setSelection(keep); }
+            });
+        }
     }
 
     private boolean inTab(Channel c) {

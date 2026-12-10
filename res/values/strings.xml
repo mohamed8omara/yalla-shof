@@ -130,4 +130,16 @@
     <string name="clear">مسح المفتاح</string>
     <string name="season">موسم</string>
     <string name="episodes">حلقات</string>
+    <string name="speed">السرعة</string>
+    <string name="subtitles">الترجمة</string>
+    <string name="subtitles_off">بدون ترجمة</string>
+    <string name="subtitles_on">ترجمة</string>
+    <string name="no_subtitles">مفيش ترجمات متاحة للرابط ده.</string>
+    <string name="brightness">السطوع</string>
+    <string name="volume">الصوت</string>
+    <string name="skip_back">رجوع 10 ثواني</string>
+    <string name="skip_forward">تقديم 10 ثواني</string>
+    <string name="reload_playlist">تحديث القايمة</string>
+    <string name="reloading">بيتم تحديث القايمة…</string>
+    <string name="reload_failed">تعذّر تحديث القايمة، جرّب تاني.</string>
 </resources>
