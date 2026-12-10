@@ -1,6 +1,6 @@
 # سجل التغييرات · Changelog
 
-كل التغييرات المهمة في شوف بتتسجل هنا. الصيغة مبنية على [Keep a Changelog](https://keepachangelog.com/)، والترقيم على [SemVer](https://semver.org/).
+كل التغييرات المهمة في يلا نشوف بتتسجل هنا. الصيغة مبنية على [Keep a Changelog](https://keepachangelog.com/)، والترقيم على [SemVer](https://semver.org/).
 
 ## [0.0.1] — 2026-12-10
 

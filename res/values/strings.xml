@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">شوف</string>
+    <string name="app_name">يلا نشوف</string>
     <string name="app_tagline">مشغّل Xtream وM3U</string>
     <string name="sources_title">مصادر التشغيل</string>
     <string name="sources_empty">مفيش مصدر متسجّل.\nضيف اشتراك Xtream Codes أو لينك M3U عشان تبدأ.</string>
@@ -56,7 +56,7 @@
     <string name="set_sources">إدارة المصادر</string>
     <string name="set_sources_sub">إضافة أو تعديل أو حذف مصادر التشغيل</string>
     <string name="set_about">حول التطبيق</string>
-    <string name="about_body">شوف — مشغّل Xtream وM3U\nالإصدار 0.0.1\n\nالمشغل: Media3 / ExoPlayer (Apache-2.0).\nالتطبيق مش بينجمع أي بيانات شخصية، وكل بيانات الاشتراك متخزنة مشفّرة على الجهاز بس.\n\nشوف مشغّل فقط. التطبيق لا يوفّر ولا يستضيف ولا يوزّع أي قنوات أو بثّ أو مصادر. أنت تضيف بياناتك من مزوّدك (لينك M3U أو حساب Xtream)، وأنت المسؤول عن اشتراكك وعن المحتوى الذي تشغّله. لا علاقة للتطبيق بأي سيرفر أو مزوّد.</string>
+    <string name="about_body">يلا نشوف — مشغّل Xtream وM3U\nالإصدار 0.0.1\n\nالمشغل: Media3 / ExoPlayer (Apache-2.0).\nالتطبيق مش بينجمع أي بيانات شخصية، وكل بيانات الاشتراك متخزنة مشفّرة على الجهاز بس.\n\nشوف مشغّل فقط. التطبيق لا يوفّر ولا يستضيف ولا يوزّع أي قنوات أو بثّ أو مصادر. أنت تضيف بياناتك من مزوّدك (لينك M3U أو حساب Xtream)، وأنت المسؤول عن اشتراكك وعن المحتوى الذي تشغّله. لا علاقة للتطبيق بأي سيرفر أو مزوّد.</string>
     <string name="fav_add">أضف للمفضلة</string>
     <string name="fav_remove">شيل من المفضلة</string>
     <string name="confirm_delete_source">تحذف المصدر ده؟</string>
@@ -71,10 +71,10 @@
     <string name="need_name">اكتب اسم للمصدر</string>
     <string name="credential_locked">مش قادرين نقرا بيانات المصدر المشفّرة. أعد إدخال البيانات من تعديل المصدر.</string>
     <string name="disclaimer_title">تنويه مهم</string>
-    <string name="disclaimer_body">شوف مشغّل فقط. التطبيق لا يوفّر ولا يستضيف ولا يوزّع أي قنوات أو بثّ أو مصادر. أنت تضيف بياناتك من مزوّدك (لينك M3U أو حساب Xtream)، وأنت المسؤول عن اشتراكك وعن المحتوى الذي تشغّله. لا علاقة للتطبيق بأي سيرفر أو مزوّد.</string>
-    <string name="disclaimer_body_en">Shuf is a player only. It does not provide, host or distribute any channels, streams or sources. You add your own provider details and you are responsible for your subscription and the content you play.</string>
+    <string name="disclaimer_body">يلا نشوف مشغّل فقط. التطبيق لا يوفّر ولا يستضيف ولا يوزّع أي قنوات أو بثّ أو مصادر. أنت تضيف بياناتك من مزوّدك (لينك M3U أو حساب Xtream)، وأنت المسؤول عن اشتراكك وعن المحتوى الذي تشغّله. لا علاقة للتطبيق بأي سيرفر أو مزوّد.</string>
+    <string name="disclaimer_body_en">Yalla Shof is a player only. It does not provide, host or distribute any channels, streams or sources. You add your own provider details and you are responsible for your subscription and the content you play.</string>
     <string name="agree">موافق</string>
-    <string name="disclaimer_short">شوف مشغّل فقط — إنت اللي بتضيف بيانات اشتراكك، وإنت المسؤول عنه.</string>
+    <string name="disclaimer_short">يلا نشوف مشغّل فقط — إنت اللي بتضيف بيانات اشتراكك، وإنت المسؤول عنه.</string>
     <string name="set_disclaimer">التنويه</string>
     <string name="set_disclaimer_sub">عرض تنويه المسؤولية من تاني</string>
     <string name="search_results">نتائج البحث</string>
