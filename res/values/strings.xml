@@ -108,4 +108,26 @@
     <string name="nav_home">الرئيسية</string>
     <string name="fullscreen">ملء الشاشة (لاندسكيب)</string>
     <string name="fullscreen_exit">رجوع للوضع العادي</string>
+    <string name="nav_movies">أفلام</string>
+    <string name="back">رجوع</string>
+    <string name="detail_backdrop">صورة الغلاف</string>
+    <string name="detail_poster">بوستر</string>
+    <string name="detail_no_key">أضف مفتاح TMDB من الإعدادات لعرض القصة والأبطال والأعمال المشابهة.</string>
+    <string name="detail_cast">الأبطال</string>
+    <string name="detail_seasons">المواسم</string>
+    <string name="detail_similar">أعمال مشابهة</string>
+    <string name="detail_movie">فيلم</string>
+    <string name="detail_series">مسلسل</string>
+    <string name="detail_loading">بنجيب التفاصيل…</string>
+    <string name="detail_no_match">مفيش بيانات إضافية متاحة للعنصر ده.</string>
+    <string name="tmdb_notice">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string name="set_tmdb">مفتاح TMDB</string>
+    <string name="set_tmdb_sub">لعرض القصة والأبطال والمواسم والأعمال المشابهة</string>
+    <string name="tmdb_dialog_title">مفتاح TMDB API</string>
+    <string name="tmdb_dialog_hint">الصق المفتاح هنا (API Key أو Read Token)</string>
+    <string name="tmdb_saved">اتحفظ المفتاح</string>
+    <string name="tmdb_cleared">اتمسح المفتاح</string>
+    <string name="clear">مسح المفتاح</string>
+    <string name="season">موسم</string>
+    <string name="episodes">حلقات</string>
 </resources>

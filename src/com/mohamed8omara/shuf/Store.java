@@ -25,6 +25,7 @@ public class Store {
     private static final String K_DISCLAIMER = "disclaimer_v1";
     private static final String K_LAST_SOURCE = "last_source";
     private static final String K_STREAM_MODE = "stream_mode";
+    private static final String K_TMDB = "tmdb_key";
 
     private static Store instance;
     private final SharedPreferences prefs;
@@ -259,5 +260,18 @@ public class Store {
     public void clearPlaylist(String sourceId) {
         File f = cacheFile(sourceId);
         if (f.exists()) f.delete();
+    }
+
+    /** TMDB key, sealed with the keystore key. Empty when the user has not added one. */
+    public String tmdbKey() {
+        String blob = prefs.getString(K_TMDB, "");
+        if (blob == null || blob.isEmpty()) return "";
+        try { return Secure.decrypt(blob); } catch (Exception e) { return ""; }
+    }
+
+    public void setTmdbKey(String key) {
+        String k = key == null ? "" : key.trim();
+        if (k.isEmpty()) { prefs.edit().remove(K_TMDB).apply(); return; }
+        try { prefs.edit().putString(K_TMDB, Secure.encrypt(k)).apply(); } catch (Exception ignored) { }
     }
 }

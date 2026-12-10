@@ -1,15 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
+    android:orientation="vertical"
+    android:layoutDirection="rtl"
+    android:background="@color/bg">
+
+<ScrollView
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
     android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:padding="16dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -46,14 +53,14 @@
         <LinearLayout
             android:id="@+id/card_live"
             android:layout_width="match_parent"
-            android:layout_height="132dp"
-            android:layout_marginTop="16dp"
+            android:layout_height="104dp"
+            android:layout_marginTop="10dp"
             android:background="@drawable/bg_hero"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
             android:orientation="vertical"
-            android:padding="20dp">
+            android:padding="16dp">
 
             <TextView
                 android:layout_width="wrap_content"
@@ -94,28 +101,28 @@
             <LinearLayout
                 android:id="@+id/card_movies"
                 android:layout_width="0dp"
-                android:layout_height="112dp"
+                android:layout_height="104dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_card"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="12dp">
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:contentDescription="@string/home_movies"
                     android:src="@drawable/ic_tv" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="5dp"
                     android:text="@string/home_movies"
                     android:textColor="@color/text"
-                    android:textSize="17sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -130,7 +137,7 @@
             <LinearLayout
                 android:id="@+id/card_series"
                 android:layout_width="0dp"
-                android:layout_height="112dp"
+                android:layout_height="96dp"
                 android:layout_marginStart="12dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_card"
@@ -141,18 +148,18 @@
                 android:padding="16dp">
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:contentDescription="@string/home_series"
                     android:src="@drawable/ic_more" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="5dp"
                     android:text="@string/home_series"
                     android:textColor="@color/text"
-                    android:textSize="17sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -168,7 +175,7 @@
         <LinearLayout
             android:id="@+id/card_fav"
             android:layout_width="match_parent"
-            android:layout_height="78dp"
+            android:layout_height="64dp"
             android:layout_marginTop="12dp"
             android:background="@drawable/bg_card"
             android:clickable="true"
@@ -205,13 +212,13 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="10dp"
             android:orientation="horizontal">
 
             <LinearLayout
                 android:id="@+id/tile_sources"
                 android:layout_width="0dp"
-                android:layout_height="92dp"
+                android:layout_height="76dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_card"
                 android:clickable="true"
@@ -237,7 +244,7 @@
             <LinearLayout
                 android:id="@+id/tile_settings"
                 android:layout_width="0dp"
-                android:layout_height="92dp"
+                android:layout_height="76dp"
                 android:layout_marginStart="10dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_card"
@@ -264,7 +271,7 @@
             <LinearLayout
                 android:id="@+id/tile_disclaimer"
                 android:layout_width="0dp"
-                android:layout_height="92dp"
+                android:layout_height="76dp"
                 android:layout_marginStart="10dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_card"
@@ -291,7 +298,7 @@
             <LinearLayout
                 android:id="@+id/tile_about"
                 android:layout_width="0dp"
-                android:layout_height="92dp"
+                android:layout_height="76dp"
                 android:layout_marginStart="10dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_card"
@@ -317,3 +324,91 @@
         </LinearLayout>
     </LinearLayout>
 </ScrollView>
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="60dp"
+    android:background="@color/surface"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp">
+
+    <TextView
+        android:id="@+id/nav_home"
+        android:layout_width="0dp"
+        android:layout_height="46dp"
+        android:layout_weight="1"
+        android:background="@drawable/sel_chip"
+        android:gravity="center"
+        android:focusable="true"
+        android:text="@string/nav_home"
+        android:textColor="@color/accent_ink"
+        android:textSize="@dimen/text_small" />
+
+    <TextView
+        android:id="@+id/nav_live"
+        android:layout_width="0dp"
+        android:layout_height="46dp"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/sel_chip"
+        android:gravity="center"
+        android:focusable="true"
+        android:text="@string/tab_live"
+        android:textColor="@color/text"
+        android:textSize="@dimen/text_small" />
+
+    <TextView
+        android:id="@+id/nav_movies"
+        android:layout_width="0dp"
+        android:layout_height="46dp"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/sel_chip"
+        android:gravity="center"
+        android:focusable="true"
+        android:text="@string/nav_movies"
+        android:textColor="@color/text"
+        android:textSize="@dimen/text_small" />
+
+    <TextView
+        android:id="@+id/nav_series"
+        android:layout_width="0dp"
+        android:layout_height="46dp"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/sel_chip"
+        android:gravity="center"
+        android:focusable="true"
+        android:text="@string/nav_series"
+        android:textColor="@color/text"
+        android:textSize="@dimen/text_small" />
+
+    <TextView
+        android:id="@+id/nav_fav"
+        android:layout_width="0dp"
+        android:layout_height="46dp"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/sel_chip"
+        android:gravity="center"
+        android:focusable="true"
+        android:text="@string/tab_fav"
+        android:textColor="@color/text"
+        android:textSize="@dimen/text_small" />
+
+    <TextView
+        android:id="@+id/nav_settings"
+        android:layout_width="0dp"
+        android:layout_height="46dp"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/sel_chip"
+        android:gravity="center"
+        android:focusable="true"
+        android:text="@string/settings"
+        android:textColor="@color/text"
+        android:textSize="@dimen/text_small" />
+</LinearLayout>
+</LinearLayout>

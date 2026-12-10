@@ -1,10 +1,12 @@
 package com.mohamed8omara.shuf;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -75,11 +77,42 @@ public class SettingsActivity extends Activity {
         });
         Ui.focusLift(rowSources, 1.01f);
 
+        View rowTmdb = findViewById(R.id.row_tmdb);
+        rowTmdb.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { editTmdb(); }
+        });
+        Ui.focusLift(rowTmdb, 1.01f);
+
         View rowDisclaimer = findViewById(R.id.row_disclaimer);
         rowDisclaimer.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { Ui.disclaimer(SettingsActivity.this, store, false); }
         });
         Ui.focusLift(rowDisclaimer, 1.01f);
+    }
+
+    private void editTmdb() {
+        final EditText input = new EditText(this);
+        input.setHint(R.string.tmdb_dialog_hint);
+        input.setTextSize(13);
+        input.setSingleLine(true);
+        input.setText(store.tmdbKey());
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.tmdb_dialog_title)
+                .setView(input)
+                .setPositiveButton(R.string.save, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        store.setTmdbKey(input.getText().toString());
+                        Ui.toast(SettingsActivity.this, getString(R.string.tmdb_saved));
+                    }
+                })
+                .setNeutralButton(R.string.clear, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        store.setTmdbKey("");
+                        Ui.toast(SettingsActivity.this, getString(R.string.tmdb_cleared));
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void updateAspect() {

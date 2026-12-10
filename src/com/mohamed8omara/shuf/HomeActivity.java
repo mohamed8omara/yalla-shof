@@ -23,6 +23,22 @@ public class HomeActivity extends Activity {
         TextView name = findViewById(R.id.home_source);
         name.setText(source.name);
 
+        findViewById(R.id.nav_home).setSelected(true);
+        findViewById(R.id.nav_live).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openTab(0); }
+        });
+        findViewById(R.id.nav_movies).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openTab(1); }
+        });
+        findViewById(R.id.nav_series).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openTab(3); }
+        });
+        findViewById(R.id.nav_fav).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openTab(2); }
+        });
+        findViewById(R.id.nav_settings).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(HomeActivity.this, SettingsActivity.class)); }
+        });
         card(R.id.card_live, 0);
         card(R.id.card_movies, 1);
         card(R.id.card_series, 3);
@@ -50,6 +66,14 @@ public class HomeActivity extends Activity {
                         .show();
             }
         });
+    }
+
+    private void openTab(int tab) {
+        store.setLastSource(source.id);
+        Intent i = new Intent(HomeActivity.this, ChannelsActivity.class);
+        i.putExtra(ChannelsActivity.EXTRA_SOURCE, source.id);
+        i.putExtra(ChannelsActivity.EXTRA_TAB, tab);
+        startActivity(i);
     }
 
     private void card(int id, final int tab) {

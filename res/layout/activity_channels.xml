@@ -183,10 +183,27 @@
         android:layout_marginTop="8dp"
         android:orientation="horizontal">
 
+        <ScrollView
+            android:layout_width="@dimen/cats_width"
+            android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_card"
+            android:scrollbars="none"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp">
+
+            <LinearLayout
+                android:id="@+id/cats"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="6dp" />
+        </ScrollView>
         <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1">
+            android:layout_weight="1"
+            android:layout_marginStart="8dp">
 
             <ListView
                 android:id="@+id/channels"
@@ -218,22 +235,6 @@
                 android:visibility="gone" />
         </FrameLayout>
 
-        <ScrollView
-            android:layout_width="@dimen/cats_width"
-            android:layout_height="match_parent"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/bg_card"
-            android:scrollbars="none"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp">
-
-            <LinearLayout
-                android:id="@+id/cats"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="6dp" />
-        </ScrollView>
     </LinearLayout>
 
     <!-- bottom nav -->

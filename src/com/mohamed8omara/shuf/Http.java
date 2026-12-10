@@ -49,6 +49,27 @@ public final class Http {
         return get(url, null);
     }
 
+    public static String getAuth(String url, String token) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(25000);
+        c.setRequestProperty("User-Agent", UA);
+        c.setRequestProperty("Accept-Encoding", "gzip");
+        c.setRequestProperty("Authorization", "Bearer " + token);
+        c.setInstanceFollowRedirects(true);
+        int code = c.getResponseCode();
+        InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+        if (in == null) { c.disconnect(); throw new IOException("HTTP " + code); }
+        String enc = c.getContentEncoding();
+        if (enc != null && enc.toLowerCase().contains("gzip")) in = new GZIPInputStream(in);
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n; int total = 0;
+        while ((n = in.read(buf)) > 0) { total += n; if (total > MAX_BYTES) break; bos.write(buf, 0, n); }
+        in.close(); c.disconnect();
+        return new String(bos.toByteArray(), "UTF-8");
+    }
+
     public static String get(String url, String referer) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);

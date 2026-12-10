@@ -473,6 +473,19 @@ public class ChannelsActivity extends Activity {
     }
 
     private void play(Channel c) {
+        if (c.vod) {
+            Intent d = new Intent(this, DetailActivity.class);
+            d.putExtra("url", c.url);
+            d.putExtra("name", c.name);
+            d.putExtra("vod", true);
+            d.putExtra("series", looksLikeSeries(c.name));
+            d.putExtra("logo", c.logo);
+            d.putExtra("source", source.id);
+            d.putExtra("key", c.key());
+            d.putExtra("stream_id", c.id);
+            startActivity(d);
+            return;
+        }
         Intent i = new Intent(this, PlayerActivity.class);
         i.putExtra("url", c.url);
         i.putExtra("name", c.name);
