@@ -163,6 +163,8 @@ public final class Tmdb {
         s = s.replaceAll("(?i)\\[[^\\]]*\\]", " ");
         s = s.replaceAll("(?i)\\([^\\)]*\\)", " ");
         s = s.replaceAll("(?i)\\b(4k|8k|uhd|fhd|hd|sd|1080p|720p|480p|360p|hevc|x265|x264|aac|dts|multi|dual)\\b", " ");
+        s = s.replaceAll("(?i)\\bS\\d{1,2}(E\\d{1,3})?\\b", " ");
+        s = s.replaceAll("(?i)\\b\\d{1,2}x\\d{1,3}\\b", " ");
         s = s.replaceAll("\\b(19|20)\\d{2}\\b", " ");
         s = s.replaceAll("[_|]+", " ");
         s = s.replaceAll("\\s+", " ").trim();

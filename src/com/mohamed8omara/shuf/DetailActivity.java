@@ -26,6 +26,7 @@ public class DetailActivity extends Activity {
     private LinearLayout seasons, episodes, similar;
     private TextView seasonsLabel, similarLabel, castLabel, cast, overview, meta, genres, title, hint;
     private int selectedSeason = -1;
+    private boolean hasKey;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -71,7 +72,8 @@ public class DetailActivity extends Activity {
         });
 
         String tmdbKey = store.tmdbKey();
-        if (!Tmdb.looksValid(tmdbKey)) {
+        hasKey = Tmdb.looksValid(tmdbKey);
+        if (!hasKey) {
             showPanelOnly();
         } else {
             load(tmdbKey);
@@ -79,7 +81,7 @@ public class DetailActivity extends Activity {
     }
 
     private void showPanelOnly() {
-        hint.setVisibility(View.VISIBLE);
+        hint.setVisibility(hasKey ? View.GONE : View.VISIBLE);
         overview.setText(R.string.detail_no_match);
         castLabel.setVisibility(View.GONE);
         cast.setVisibility(View.GONE);
