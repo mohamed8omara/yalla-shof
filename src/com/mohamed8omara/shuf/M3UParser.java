@@ -1,0 +1,93 @@
+package com.mohamed8omara.shuf;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Reads extended M3U / M3U8 playlists (the format published by IPTV panels and public lists). */
+public final class M3UParser {
+    private static final Pattern ATTR = Pattern.compile("([A-Za-z0-9_-]+)=\"([^\"]*)\"");
+
+    public static List<Channel> parse(String text) {
+        List<Channel> out = new ArrayList<>();
+        if (text == null) return out;
+        String[] lines = text.replace("\r\n", "\n").replace('\r', '\n').split("\n");
+        String name = null;
+        String logo = null;
+        String group = null;
+        String tvgId = null;
+        String extGrp = null;
+        int num = 0;
+        boolean pending = false;
+        for (String raw : lines) {
+            String line = raw.trim();
+            if (line.isEmpty()) continue;
+            if (line.startsWith("#EXTINF")) {
+                pending = true;
+                logo = attr(line, "tvg-logo");
+                tvgId = attr(line, "tvg-id");
+                String g = attr(line, "group-title");
+                if (g != null && !g.isEmpty()) group = g;
+                String n = afterComma(line);
+                if (n == null || n.isEmpty()) n = attr(line, "tvg-name");
+                name = n;
+                num++;
+            } else if (line.startsWith("#EXTGRP:")) {
+                extGrp = line.substring("#EXTGRP:".length()).trim();
+            } else if (line.startsWith("#")) {
+                continue;
+            } else {
+                Channel c = new Channel();
+                c.url = line;
+                c.name = (name == null || name.isEmpty()) ? guessName(line) : name;
+                c.logo = (logo == null || logo.isEmpty()) ? null : logo;
+                c.group = (group == null || group.isEmpty()) ? (extGrp == null ? "" : extGrp) : group;
+                c.groupId = c.group;
+                c.id = tvgId != null && !tvgId.isEmpty() ? tvgId + "@" + line : line;
+                c.num = num;
+                c.vod = looksLikeVod(line);
+                out.add(c);
+                name = null;
+                logo = null;
+                tvgId = null;
+                pending = false;
+            }
+        }
+        return out;
+    }
+
+    static boolean looksLikeVod(String url) {
+        String u = url.toLowerCase(Locale.US);
+        int q = u.indexOf('?');
+        if (q > 0) u = u.substring(0, q);
+        return u.endsWith(".mp4") || u.endsWith(".mkv") || u.endsWith(".avi")
+                || u.endsWith(".mov") || u.endsWith(".m4v") || u.endsWith(".webm")
+                || u.endsWith(".flv") || u.contains("/movie/");
+    }
+
+    private static String guessName(String url) {
+        int q = url.indexOf('?');
+        String u = q > 0 ? url.substring(0, q) : url;
+        int slash = u.lastIndexOf('/');
+        String last = slash >= 0 ? u.substring(slash + 1) : u;
+        int dot = last.lastIndexOf('.');
+        if (dot > 0) last = last.substring(0, dot);
+        return last.isEmpty() ? url : last;
+    }
+
+    private static String attr(String line, String key) {
+        Matcher m = ATTR.matcher(line);
+        while (m.find()) {
+            if (key.equalsIgnoreCase(m.group(1))) return m.group(2).trim();
+        }
+        return null;
+    }
+
+    private static String afterComma(String line) {
+        int c = line.lastIndexOf(',');
+        if (c < 0 || c >= line.length() - 1) return null;
+        return line.substring(c + 1).trim();
+    }
+}

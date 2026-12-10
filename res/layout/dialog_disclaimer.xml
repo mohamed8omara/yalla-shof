@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:layoutDirection="rtl"
+    android:background="@color/surface"
+    android:padding="22dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/disclaimer_title"
+        android:textColor="@color/text"
+        android:textSize="@dimen/text_h2"
+        android:fontFamily="sans-serif-medium" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="@string/disclaimer_body"
+        android:textColor="@color/text_dim"
+        android:textSize="@dimen/text_body"
+        android:lineSpacingExtra="5dp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="@string/disclaimer_body_en"
+        android:textColor="@color/text_dim"
+        android:textSize="@dimen/text_small"
+        android:textDirection="ltr"
+        android:lineSpacingExtra="3dp" />
+
+    <Button
+        android:id="@+id/btn_ok"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/button_height"
+        android:layout_marginTop="18dp"
+        android:background="@drawable/bg_button_primary"
+        android:text="@string/agree"
+        android:textColor="@color/accent_ink"
+        android:textSize="@dimen/text_body"
+        android:fontFamily="sans-serif-medium"
+        android:textAllCaps="false" />
+</LinearLayout>
