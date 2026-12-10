@@ -143,6 +143,7 @@
 
             <TextView
                 android:id="@+id/cast_label"
+                android:visibility="gone"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
@@ -153,6 +154,7 @@
 
             <TextView
                 android:id="@+id/cast"
+                android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
@@ -161,6 +163,7 @@
 
             <TextView
                 android:id="@+id/seasons_label"
+                android:visibility="gone"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
@@ -191,6 +194,7 @@
 
             <TextView
                 android:id="@+id/similar_label"
+                android:visibility="gone"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
