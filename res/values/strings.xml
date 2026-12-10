@@ -142,4 +142,5 @@
     <string name="reload_playlist">تحديث القايمة</string>
     <string name="reloading">بيتم تحديث القايمة…</string>
     <string name="reload_failed">تعذّر تحديث القايمة، جرّب تاني.</string>
+    <string name="reload_done">اتحدّثت القايمة.</string>
 </resources>

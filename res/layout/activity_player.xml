@@ -10,6 +10,7 @@
         android:id="@+id/video_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:layout_gravity="center"
         android:background="@android:color/black">
 
         <SurfaceView
@@ -54,13 +55,9 @@
             android:max="100" />
     </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/controls"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
-
         <LinearLayout
+            android:id="@+id/top_bar"
+            android:layout_gravity="top"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
@@ -116,6 +113,14 @@
                 android:contentDescription="@string/cancel"
                 android:padding="10dp" />
         </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/controls"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+
 
         <View
             android:layout_width="match_parent"

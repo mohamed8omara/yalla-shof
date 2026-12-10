@@ -343,6 +343,14 @@ public class PlayerActivity extends Activity {
 
     private void showControls(boolean show) {
         controls.setVisibility(show ? View.VISIBLE : View.GONE);
+        // the top bar stays: the user must always be able to leave the player, even on an error screen
+        View topBar = findViewById(R.id.top_bar);
+        if (topBar != null) {
+            topBar.setVisibility(View.VISIBLE);
+            findViewById(R.id.title).setVisibility(show ? View.VISIBLE : View.INVISIBLE);
+            findViewById(R.id.live_badge).setVisibility(show ? View.VISIBLE : View.INVISIBLE);
+            findViewById(R.id.btn_full).setVisibility(show ? View.VISIBLE : View.INVISIBLE);
+        }
         if (show) scheduleHide();
         else handler.removeCallbacks(hideControls);
     }

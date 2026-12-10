@@ -51,8 +51,8 @@ public final class Http {
 
     public static String getAuth(String url, String token) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(25000);
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(45000);
         c.setRequestProperty("User-Agent", UA);
         c.setRequestProperty("Accept-Encoding", "gzip");
         c.setRequestProperty("Authorization", "Bearer " + token);
@@ -72,8 +72,8 @@ public final class Http {
 
     public static String get(String url, String referer) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(25000);
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(45000);
         c.setRequestProperty("User-Agent", UA);
         c.setRequestProperty("Accept-Encoding", "gzip");
         if (referer != null) c.setRequestProperty("Referer", referer);

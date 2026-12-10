@@ -7,7 +7,7 @@ SDK=/home/sandbox/android-sdk
 BT=$SDK/build-tools/34.0.0
 PLAT=$SDK/platforms/android-34/android.jar
 APP=$(cd "$(dirname "$0")" && pwd)
-OUT=${OUT:-/downloads/shuf-0.0.4.apk}
+OUT=${OUT:-/downloads/shuf-0.0.5.apk}
 cd "$APP"
 rm -rf build && mkdir -p build/flat build/classes build/dex build/gen
 

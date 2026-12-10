@@ -263,7 +263,7 @@ public class ChannelsActivity extends Activity {
                             status.setVisibility(View.GONE);
                             apply(fp);
                             stopReloadAnimation();
-                            Ui.toast(ChannelsActivity.this, getString(R.string.reload_failed));
+                            Ui.toast(ChannelsActivity.this, getString(R.string.reload_done));
                         }
                     });
                 } catch (final Exception e) {
@@ -383,13 +383,15 @@ public class ChannelsActivity extends Activity {
             boolean selected = (i == 0 && selectedCat == null) || label.equals(selectedCat);
             TextView chip = new TextView(this);
             chip.setText(label);
-            chip.setTextSize(11);
+            chip.setTextSize(13);
             chip.setTextColor(getColor(selected ? R.color.accent_ink : R.color.text));
             chip.setBackgroundResource(R.drawable.sel_chip);
             chip.setSelected(selected);
             chip.setGravity(Gravity.CENTER);
             chip.setFocusable(true);
-            chip.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
+            chip.setMaxLines(1);
+            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            chip.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 38));
             if (i > 0) lp.topMargin = Ui.dp(this, 5);
