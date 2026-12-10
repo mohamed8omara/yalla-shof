@@ -66,6 +66,7 @@ public class ChannelsActivity extends Activity {
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable pendingPreview;
+    private boolean previewStarted;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -115,7 +116,14 @@ public class ChannelsActivity extends Activity {
         });
         Ui.focusLift(previewPlay, 1.04f);
         previewBox.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { if (previewChannel != null) play(previewChannel); }
+            @Override public void onClick(View v) {
+                if (previewChannel == null) return;
+                if (!previewStarted) {
+                    startPreview(previewChannel);
+                } else {
+                    play(previewChannel);
+                }
+            }
         });
 
         tabLive.setOnClickListener(new View.OnClickListener() {
@@ -172,7 +180,7 @@ public class ChannelsActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (adapter != null) filter();
-        if (previewChannel != null && previewPlayer != null) previewPlayer.play();
+        if (previewStarted && previewChannel != null && previewPlayer != null) previewPlayer.play();
     }
 
     @Override
@@ -403,19 +411,22 @@ public class ChannelsActivity extends Activity {
         previewPlay.setVisibility(View.VISIBLE);
         epgNow.setText("");
         epgNext.setText("");
+        previewStarted = false;
+        if (previewPlayer != null) previewPlayer.stop();
         if (pendingPreview != null) handler.removeCallbacks(pendingPreview);
-        pendingPreview = new Runnable() {
-            @Override public void run() {
-                if (previewPlayer == null || previewChannel != c) return;
-                try {
-                    previewPlayer.setMediaItem(MediaItem.fromUri(c.url));
-                    previewPlayer.prepare();
-                    previewPlayer.setPlayWhenReady(true);
-                } catch (Exception ignored) { }
-            }
-        };
-        handler.postDelayed(pendingPreview, 700);
         fetchEpg(c);
+    }
+
+    /** Nothing plays on its own: the muted preview starts only when the user taps it. */
+    private void startPreview(Channel c) {
+        if (previewPlayer == null || c == null) return;
+        previewStarted = true;
+        previewPlay.setVisibility(View.GONE);
+        try {
+            previewPlayer.setMediaItem(MediaItem.fromUri(c.url));
+            previewPlayer.prepare();
+            previewPlayer.setPlayWhenReady(true);
+        } catch (Exception ignored) { }
     }
 
     private void fetchEpg(final Channel c) {

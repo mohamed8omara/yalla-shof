@@ -32,9 +32,6 @@ public class HomeActivity extends Activity {
         tile(R.id.tile_disclaimer);
         tile(R.id.tile_about);
 
-        findViewById(R.id.home_switch).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { startActivity(new Intent(HomeActivity.this, SourcesActivity.class)); }
-        });
         findViewById(R.id.tile_sources).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { startActivity(new Intent(HomeActivity.this, SourcesActivity.class)); }
         });
@@ -52,9 +49,6 @@ public class HomeActivity extends Activity {
                         .setPositiveButton(R.string.yes, null)
                         .show();
             }
-        });
-        findViewById(R.id.home_settings).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { startActivity(new Intent(HomeActivity.this, SettingsActivity.class)); }
         });
     }
 
