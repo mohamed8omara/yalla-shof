@@ -1,4 +1,4 @@
-# يلا نشوف · Yalla Shof
+# يلا نشوف · Yalla Nshof
 
 مشغّل IPTV عربي لأندرويد — Xtream Codes و M3U، واجهة عربية RTL، ويعمل على الموبايل والأندرويد تي في.
 
@@ -56,7 +56,7 @@ build.sh                      سكربت البناء والتوقيع
 
 يلا نشوف مشغّل فقط. التطبيق لا يوفّر ولا يستضيف ولا يوزّع أي قنوات أو بثّ أو مصادر. أنت تضيف بياناتك من مزوّدك (لينك M3U أو حساب Xtream)، وأنت المسؤول عن اشتراكك وعن المحتوى الذي تشغّله.
 
-Yalla Shof is a player only. It does not provide, host or distribute any channels, streams or sources. You add your own provider details, and you are responsible for your subscription and the content you play.
+Yalla Nshof is a player only. It does not provide, host or distribute any channels, streams or sources. You add your own provider details, and you are responsible for your subscription and the content you play.
 
 ---
 

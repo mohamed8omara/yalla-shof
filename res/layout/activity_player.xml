@@ -68,6 +68,16 @@
                 android:textSize="11sp" />
 
             <ImageButton
+                android:id="@+id/btn_full"
+                android:layout_width="@dimen/player_btn"
+                android:layout_height="@dimen/player_btn"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_pill_dark"
+                android:src="@drawable/ic_fullscreen"
+                android:contentDescription="@string/fullscreen"
+                android:padding="10dp" />
+
+            <ImageButton
                 android:id="@+id/btn_close"
                 android:layout_width="@dimen/player_btn"
                 android:layout_height="@dimen/player_btn"

@@ -1,4 +1,4 @@
-# سجل التغييرات · Changelog
+# سجل التغييرات · Yalla Nshof Changelog
 
 كل التغييرات المهمة في يلا نشوف بتتسجل هنا. الصيغة مبنية على [Keep a Changelog](https://keepachangelog.com/)، والترقيم على [SemVer](https://semver.org/).
 

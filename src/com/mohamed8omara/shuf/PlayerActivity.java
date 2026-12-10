@@ -41,6 +41,7 @@ public class PlayerActivity extends Activity {
     private LinearLayout errorBox;
     private TextView title, errorText, timePos, timeDur, liveBadge, btnAudio, btnQuality, btnAspect, btnFav;
     private ImageButton btnPlay;
+    private ImageButton btnFull;
     private SeekBar seek;
     private ProgressBar buffering;
     private View seekRow;
@@ -88,6 +89,12 @@ public class PlayerActivity extends Activity {
         btnAspect = findViewById(R.id.btn_aspect);
         btnFav = findViewById(R.id.btn_fav);
         btnPlay = findViewById(R.id.btn_play);
+        btnFull = findViewById(R.id.btn_full);
+        if (btnFull != null) {
+            btnFull.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { toggleFullscreen(); }
+            });
+        }
         seek = findViewById(R.id.seek);
         buffering = findViewById(R.id.buffering);
         seekRow = findViewById(R.id.seek_row);
@@ -419,6 +426,40 @@ public class PlayerActivity extends Activity {
                         player.setTrackSelectionParameters(p.build());
                     }
                 }).show();
+    }
+
+    private boolean isLandscape() {
+        return getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    /** One button, two states: force landscape fullscreen, then back to the normal sensor view. */
+    private void toggleFullscreen() {
+        if (isLandscape()) {
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        } else {
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        }
+        updateFullscreenIcon();
+    }
+
+    private void updateFullscreenIcon() {
+        if (btnFull == null) return;
+        boolean land = isLandscape();
+        btnFull.setImageResource(land ? R.drawable.ic_fullscreen_exit : R.drawable.ic_fullscreen);
+        btnFull.setContentDescription(getString(land ? R.string.fullscreen_exit : R.string.fullscreen));
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration cfg) {
+        super.onConfigurationChanged(cfg);
+        updateFullscreenIcon();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateFullscreenIcon();
     }
 
     @Override
