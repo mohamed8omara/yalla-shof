@@ -24,8 +24,9 @@ public class HomeActivity extends Activity {
         name.setText(source.name);
 
         card(R.id.card_live, 0);
+        card(R.id.card_movies, 1);
+        card(R.id.card_series, 3);
         card(R.id.card_fav, 2);
-        card(R.id.card_vod, 1);
         tile(R.id.tile_sources);
         tile(R.id.tile_settings);
         tile(R.id.tile_disclaimer);

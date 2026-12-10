@@ -284,6 +284,19 @@
             android:textColor="@color/text"
             android:textSize="@dimen/text_small" />
 
+
+        <TextView
+            android:id="@+id/nav_series"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/sel_chip"
+            android:gravity="center"
+            android:focusable="true"
+            android:text="@string/nav_series"
+            android:textColor="@color/text"
+            android:textSize="@dimen/text_small" />
         <TextView
             android:id="@+id/tab_fav"
             android:layout_width="0dp"

@@ -94,8 +94,12 @@
     <string name="home_live_sub">كل القنوات بأقسامها</string>
     <string name="home_fav">المفضلة</string>
     <string name="home_fav_sub">القنوات اللي حفظتها</string>
-    <string name="home_vod">أفلام ومسلسلات</string>
-    <string name="home_vod_sub">المحتوى على الطلب</string>
+    <string name="home_movies">الأفلام</string>
+    <string name="home_movies_sub">محتوى على الطلب</string>
+    <string name="home_series">المسلسلات</string>
+    <string name="home_series_sub">مواسم وحلقات</string>
+    <string name="nav_series">مسلسلات</string>
+    
     <string name="home_settings">الإعدادات</string>
     <string name="home_sources">المصادر</string>
     <string name="home_sources_sub">إضافة أو تعديل اشتراكك</string>

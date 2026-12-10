@@ -47,7 +47,7 @@ public class ChannelsActivity extends Activity {
     private TextView status;
     private EditText search;
     private LinearLayout cats;
-    private TextView tabLive, tabVod, tabFav;
+    private TextView tabLive, tabVod, tabFav, navSeries;
     private FrameLayout previewBox;
     private SurfaceView previewSurface;
     private TextView previewTitle, epgNow, epgNext, previewPlay;
@@ -87,6 +87,7 @@ public class ChannelsActivity extends Activity {
         tabLive = findViewById(R.id.tab_live);
         tabVod = findViewById(R.id.tab_vod);
         tabFav = findViewById(R.id.tab_fav);
+        navSeries = findViewById(R.id.nav_series);
         previewBox = findViewById(R.id.preview_box);
         previewSurface = findViewById(R.id.preview_surface);
         previewTitle = findViewById(R.id.preview_title);
@@ -143,6 +144,12 @@ public class ChannelsActivity extends Activity {
         Ui.focusLift(tabLive, 1.0f);
         Ui.focusLift(tabVod, 1.0f);
         Ui.focusLift(tabFav, 1.0f);
+        if (navSeries != null) {
+            navSeries.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { tab = 3; applyTabs(); filter(); }
+            });
+            Ui.focusLift(navSeries, 1.0f);
+        }
 
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int st, int c, int a) { }
@@ -186,10 +193,13 @@ public class ChannelsActivity extends Activity {
     }
 
     private void applyTabs() {
-        TextView[] tabs = {tabLive, tabVod, tabFav};
+        TextView[] tabs = {tabLive, tabVod, tabFav, navSeries};
+        int[] ids = {0, 1, 2, 3};
         for (int i = 0; i < tabs.length; i++) {
-            tabs[i].setSelected(i == tab);
-            tabs[i].setTextColor(getColor(i == tab ? R.color.accent_ink : R.color.text));
+            if (tabs[i] == null) continue;
+            boolean on = ids[i] == tab;
+            tabs[i].setSelected(on);
+            tabs[i].setTextColor(getColor(on ? R.color.accent_ink : R.color.text));
         }
     }
 
@@ -301,8 +311,17 @@ public class ChannelsActivity extends Activity {
 
     private boolean inTab(Channel c) {
         if (tab == 0) return !c.vod;
-        if (tab == 1) return c.vod;
+        if (tab == 1) return c.vod && !looksLikeSeries(c.name);
+        if (tab == 3) return c.vod && looksLikeSeries(c.name);
         return store.isFavorite(source.id, c.key());
+    }
+
+    private static boolean looksLikeSeries(String name) {
+        if (name == null) return false;
+        String n = name.toLowerCase(Locale.ROOT);
+        return n.contains("مسلسل") || n.contains("season") || n.contains("s01") || n.contains("s02")
+                || n.contains("s03") || n.contains("حلقة") || n.contains("episode")
+                || n.matches(".*\\bs\\d{1,2}\\s*e\\d{1,3}\\b.*");
     }
 
     private void buildCats() {
