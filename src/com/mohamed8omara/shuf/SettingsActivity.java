@@ -69,6 +69,24 @@ public class SettingsActivity extends Activity {
         });
         Ui.focusLift(rowClear, 1.01f);
 
+        View rowDiag = findViewById(R.id.row_diag);
+        if (rowDiag != null) {
+            rowDiag.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Ui.toast(SettingsActivity.this, getString(R.string.series_loading));
+                    new Thread(new Runnable() {
+                        @Override public void run() {
+                            final java.io.File f = Diag.write(SettingsActivity.this, store);
+                            runOnUiThread(new Runnable() {
+                                @Override public void run() {
+                                    Ui.toast(SettingsActivity.this, getString(R.string.diag_done, f.getAbsolutePath()));
+                                }
+                            });
+                        }
+                    }).start();
+                }
+            });
+        }
         View rowSources = findViewById(R.id.row_sources);
         rowSources.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {

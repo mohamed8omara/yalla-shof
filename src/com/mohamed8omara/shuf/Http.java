@@ -43,7 +43,7 @@ public final class Http {
             return new Result(body, alt);
         }
     }
-    private static final int MAX_BYTES = 40 * 1024 * 1024;
+    private static final int MAX_BYTES = 200 * 1024 * 1024;
 
     public static String get(String url) throws IOException {
         return get(url, null);
@@ -65,7 +65,7 @@ public final class Http {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         byte[] buf = new byte[16384];
         int n; int total = 0;
-        while ((n = in.read(buf)) > 0) { total += n; if (total > MAX_BYTES) break; bos.write(buf, 0, n); }
+        while ((n = in.read(buf)) > 0) { total += n; if (total > MAX_BYTES) throw new IOException("body over 200MB"); bos.write(buf, 0, n); }
         in.close(); c.disconnect();
         return new String(bos.toByteArray(), "UTF-8");
     }
@@ -92,7 +92,7 @@ public final class Http {
         int total = 0;
         while ((n = in.read(buf)) > 0) {
             total += n;
-            if (total > MAX_BYTES) break;
+            if (total > MAX_BYTES) throw new IOException("body over 200MB");
             bos.write(buf, 0, n);
         }
         try { in.close(); } catch (Exception ignored) { }

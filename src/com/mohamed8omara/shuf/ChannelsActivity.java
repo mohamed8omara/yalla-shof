@@ -25,6 +25,7 @@ import android.widget.TextView;
 import androidx.media3.common.MediaItem;
 import androidx.media3.exoplayer.ExoPlayer;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -52,6 +53,7 @@ public class ChannelsActivity extends Activity {
     private EditText search;
     private LinearLayout cats;
     private TextView tabLive, tabVod, tabFav, navSeries;
+    private String seriesError;   // why the series list is empty, shown instead of a silent blank tab
     private FrameLayout previewBox;
     private SurfaceView previewSurface;
     private TextView previewTitle, epgNow, epgNext, previewPlay;
@@ -302,6 +304,21 @@ public class ChannelsActivity extends Activity {
             if (c.group == null) c.group = "أفلام";
             p.channels.add(c);
         }
+        // series come from their own panel endpoints, not from the VOD stream list
+        seriesError = null;
+        try {
+            Map<String, String> sNames = new HashMap<>();
+            for (Category c : client.seriesCategories()) sNames.put(c.id, c.name);
+            List<Channel> ser = client.series();
+            for (Channel c : ser) {
+                String g = sNames.get(c.groupId);
+                c.group = (g == null || g.trim().isEmpty()) ? "مسلسلات" : g;
+                p.channels.add(c);
+            }
+            if (ser.isEmpty()) seriesError = "empty";
+        } catch (IOException e) {
+            seriesError = String.valueOf(e.getMessage());
+        }
         return p;
     }
 
@@ -320,6 +337,7 @@ public class ChannelsActivity extends Activity {
             String g = c.group == null || c.group.isEmpty() ? "عام" : c.group;
             c.group = g;
             c.groupId = g;
+            c.series = looksLikeSeries(c.name);
             if (!seen.containsKey(g)) {
                 Category cat = new Category(g, g);
                 seen.put(g, cat);
@@ -357,8 +375,8 @@ public class ChannelsActivity extends Activity {
 
     private boolean inTab(Channel c) {
         if (tab == 0) return !c.vod;
-        if (tab == 1) return c.vod && !looksLikeSeries(c.name);
-        if (tab == 3) return c.vod && looksLikeSeries(c.name);
+        if (tab == 1) return c.vod && !c.series;
+        if (tab == 3) return c.series;
         return store.isFavorite(source.id, c.key());
     }
 
@@ -428,7 +446,14 @@ public class ChannelsActivity extends Activity {
         if (shown.isEmpty()) {
             if (progress.getVisibility() != View.VISIBLE) {
                 status.setVisibility(View.VISIBLE);
-                status.setText(R.string.empty_list);
+                if (tab == 3) {
+                    // never leave the series tab blank without saying why
+                    if ("empty".equals(seriesError)) status.setText(R.string.series_empty);
+                    else if (seriesError != null) status.setText(getString(R.string.series_failed) + " — " + seriesError);
+                    else status.setText(R.string.series_none);
+                } else {
+                    status.setText(R.string.empty_list);
+                }
             }
         } else if (progress.getVisibility() != View.VISIBLE) {
             status.setVisibility(View.GONE);
@@ -513,12 +538,24 @@ public class ChannelsActivity extends Activity {
     }
 
     private void play(Channel c) {
+        if (c.series) {
+            Intent d = new Intent(this, DetailActivity.class);
+            d.putExtra("name", c.name);
+            d.putExtra("vod", true);
+            d.putExtra("series", true);
+            d.putExtra("series_id", c.id != null && c.id.startsWith("series:") ? c.id.substring(7) : c.id);
+            d.putExtra("logo", c.logo);
+            d.putExtra("source", source.id);
+            d.putExtra("key", c.key());
+            startActivity(d);
+            return;
+        }
         if (c.vod) {
             Intent d = new Intent(this, DetailActivity.class);
             d.putExtra("url", c.url);
             d.putExtra("name", c.name);
             d.putExtra("vod", true);
-            d.putExtra("series", looksLikeSeries(c.name));
+            d.putExtra("series", c.series);
             d.putExtra("logo", c.logo);
             d.putExtra("source", source.id);
             d.putExtra("key", c.key());

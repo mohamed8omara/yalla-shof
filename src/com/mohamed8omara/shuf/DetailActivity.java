@@ -12,7 +12,10 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Movie / series page: TMDB data when the user has added a key, panel data otherwise.
@@ -20,8 +23,10 @@ import java.util.List;
  */
 public class DetailActivity extends Activity {
     private Store store;
-    private String name, url, sourceId, key, streamId, logo;
+    private String name, url, sourceId, key, streamId, logo, seriesId;
     private boolean vod, series;
+    private final Map<String, List<Channel>> panelSeasons = new TreeMap<>();
+    private String panelError;
     private Tmdb.Item item;
     private LinearLayout seasons, episodes, similar;
     private TextView seasonsLabel, similarLabel, castLabel, cast, overview, meta, genres, title, hint;
@@ -42,6 +47,7 @@ public class DetailActivity extends Activity {
         logo = i.getStringExtra("logo");
         vod = i.getBooleanExtra("vod", true);
         series = i.getBooleanExtra("series", false);
+        seriesId = i.getStringExtra("series_id");
 
         findViewById(R.id.btn_back).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }
@@ -73,11 +79,20 @@ public class DetailActivity extends Activity {
 
         String tmdbKey = store.tmdbKey();
         hasKey = Tmdb.looksValid(tmdbKey);
-        if (!hasKey) {
+        if (isPanelSeries()) {
+            // episodes come from the panel itself; TMDB only decorates the page
+            hint.setVisibility(View.GONE);
+            if (hasKey) load(tmdbKey);
+            loadPanelSeries();
+        } else if (!hasKey) {
             showPanelOnly();
         } else {
             load(tmdbKey);
         }
+    }
+
+    private boolean isPanelSeries() {
+        return seriesId != null && !seriesId.isEmpty();
     }
 
     private void showPanelOnly() {
@@ -85,7 +100,7 @@ public class DetailActivity extends Activity {
         overview.setText(R.string.detail_no_match);
         castLabel.setVisibility(View.GONE);
         cast.setVisibility(View.GONE);
-        seasonsLabel.setVisibility(View.GONE);
+        if (!isPanelSeries()) seasonsLabel.setVisibility(View.GONE);
         similarLabel.setVisibility(View.GONE);
         meta.setText(series ? getString(R.string.detail_series) : getString(R.string.detail_movie));
     }
@@ -132,7 +147,7 @@ public class DetailActivity extends Activity {
             cast.setVisibility(View.VISIBLE);
             cast.setText(item.cast);
         }
-        if (!item.seasons.isEmpty()) {
+        if (!isPanelSeries() && !item.seasons.isEmpty()) {
             seasonsLabel.setVisibility(View.VISIBLE);
             buildSeasons();
         }
@@ -223,6 +238,134 @@ public class DetailActivity extends Activity {
         nm.setLayoutParams(nlp);
         row.addView(nm);
         return row;
+    }
+
+    private void loadPanelSeries() {
+        seasonsLabel.setVisibility(View.VISIBLE);
+        episodes.removeAllViews();
+        TextView loading = new TextView(this);
+        loading.setText(R.string.series_loading);
+        loading.setTextColor(getResources().getColor(R.color.text_dim));
+        loading.setTextSize(12);
+        episodes.addView(loading);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                List<Channel> eps = new ArrayList<>();
+                String err = null;
+                try {
+                    Source src = store.source(sourceId);
+                    if (src == null || !src.isXtream()) {
+                        err = "السورس مش Xtream";
+                    } else {
+                        eps = new XtreamClient(src.server, src.username, src.password).seriesEpisodes(seriesId);
+                    }
+                } catch (Exception e) {
+                    err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                }
+                final List<Channel> fEps = eps;
+                final String fErr = err;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing()) return;
+                        episodes.removeAllViews();
+                        if (fErr != null) {
+                            panelError = fErr;
+                            TextView t = new TextView(DetailActivity.this);
+                            t.setText(getString(R.string.series_failed) + " — " + fErr);
+                            t.setTextColor(getResources().getColor(R.color.text_dim));
+                            t.setTextSize(12);
+                            episodes.addView(t);
+                            return;
+                        }
+                        if (fEps.isEmpty()) {
+                            TextView t = new TextView(DetailActivity.this);
+                            t.setText(R.string.series_no_episodes);
+                            t.setTextColor(getResources().getColor(R.color.text_dim));
+                            t.setTextSize(12);
+                            episodes.addView(t);
+                            return;
+                        }
+                        panelSeasons.clear();
+                        for (Channel e : fEps) {
+                            String k = e.group == null ? "1" : e.group;
+                            List<Channel> l = panelSeasons.get(k);
+                            if (l == null) { l = new ArrayList<>(); panelSeasons.put(k, l); }
+                            l.add(e);
+                        }
+                        buildPanelSeasons();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void buildPanelSeasons() {
+        seasons.removeAllViews();
+        for (final String key : panelSeasons.keySet()) {
+            TextView chip = new TextView(this);
+            chip.setText(getString(R.string.season) + " " + key);
+            chip.setTextSize(12);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(14), dp(8), dp(14), dp(8));
+            chip.setBackgroundResource(R.drawable.sel_chip);
+            chip.setTextColor(Color.WHITE);
+            chip.setFocusable(true);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMarginEnd(dp(8));
+            chip.setLayoutParams(lp);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { openPanelSeason(key); }
+            });
+            seasons.addView(chip);
+        }
+        if (!panelSeasons.isEmpty()) openPanelSeason(panelSeasons.keySet().iterator().next());
+    }
+
+    private void openPanelSeason(String key) {
+        episodes.removeAllViews();
+        List<Channel> list = panelSeasons.get(key);
+        if (list == null) return;
+        for (final Channel e : list) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(10), dp(10), dp(10), dp(10));
+            row.setBackgroundResource(R.drawable.bg_card);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = dp(6);
+            row.setLayoutParams(lp);
+
+            TextView num = new TextView(this);
+            num.setText(String.valueOf(e.num));
+            num.setTextColor(getResources().getColor(R.color.accent));
+            num.setTextSize(13);
+            num.setMinWidth(dp(28));
+            row.addView(num);
+
+            TextView nm = new TextView(this);
+            nm.setText(e.name);
+            nm.setTextColor(getResources().getColor(R.color.text));
+            nm.setTextSize(13);
+            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            nm.setLayoutParams(nlp);
+            row.addView(nm);
+
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Intent p = new Intent(DetailActivity.this, PlayerActivity.class);
+                    p.putExtra("url", e.url);
+                    p.putExtra("name", e.name);
+                    p.putExtra("vod", true);
+                    p.putExtra("source", sourceId);
+                    p.putExtra("key", e.key());
+                    p.putExtra("stream_id", e.id);
+                    startActivity(p);
+                }
+            });
+            episodes.addView(row);
+        }
     }
 
     private void buildSimilar() {

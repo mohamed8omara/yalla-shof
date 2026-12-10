@@ -12,6 +12,7 @@ public class Channel {
     public String url;
     public int num;
     public boolean vod;
+    public boolean series;
 
     public String toJson() {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -23,6 +24,7 @@ public class Channel {
         m.put("url", url);
         m.put("num", num);
         m.put("vod", vod);
+        m.put("series", series);
         StringBuilder b = new StringBuilder("{");
         boolean first = true;
         for (Map.Entry<String, Object> e : m.entrySet()) {
@@ -47,6 +49,7 @@ public class Channel {
         c.url = Json.str(m, "url");
         c.num = (int) Json.num(m, "num", 0);
         c.vod = Boolean.TRUE.equals(m.get("vod"));
+        c.series = Boolean.TRUE.equals(m.get("series"));
         return c;
     }
 

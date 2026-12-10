@@ -256,6 +256,41 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/row_diag"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@drawable/sel_card"
+            android:padding="@dimen/pad_card"
+            android:focusable="true">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/set_diag"
+                    android:textColor="@color/text"
+                    android:textSize="@dimen/text_body"
+                    android:fontFamily="sans-serif-medium" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/set_diag_sub"
+                    android:textColor="@color/text_dim"
+                    android:textSize="@dimen/text_small" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/row_tmdb"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
