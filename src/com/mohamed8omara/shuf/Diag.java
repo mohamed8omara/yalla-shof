@@ -48,57 +48,30 @@ public final class Diag {
                 b.append("login: FAILED ").append(e.getClass().getSimpleName()).append(": ").append(msg(e)).append("\n");
                 continue;
             }
-            // category and item counts per type: this is what shows a truncated or partial reply
-            try {
-                List<Category> lc = c.categories(false);
-                b.append("live_categories: ").append(lc.size()).append(" (reply ").append(c.lastBodyBytes).append(" chars)\n");
-                List<Category> vc = c.categories(true);
-                b.append("vod_categories: ").append(vc.size()).append(" (reply ").append(c.lastBodyBytes).append(" chars)\n");
-                List<Category> sc = c.seriesCategories();
-                b.append("series_categories: ").append(sc.size()).append(" (reply ").append(c.lastBodyBytes).append(" chars)\n");
-                List<Channel> ls = c.streams(false);
-                b.append("live_streams: ").append(ls.size()).append(" (reply ").append(c.lastBodyBytes).append(" chars)\n");
-                List<Channel> vs = c.streams(true);
-                b.append("vod_streams: ").append(vs.size()).append(" (reply ").append(c.lastBodyBytes).append(" chars)\n");
-                java.util.Map<String, Integer> perCat = new java.util.TreeMap<>();
-                for (Channel ch : vs) {
-                    String k = ch.groupId == null ? "?" : ch.groupId;
-                    Integer n = perCat.get(k);
-                    perCat.put(k, n == null ? 1 : n + 1);
-                }
-                b.append("vod per category (top 10): ");
-                int shown = 0;
-                for (java.util.Map.Entry<String, Integer> e : perCat.entrySet()) {
-                    if (shown++ >= 10) break;
-                    b.append(e.getKey()).append("=").append(e.getValue()).append(" ");
-                }
-                b.append("\n");
-            } catch (Exception e) {
-                b.append("counts: FAILED ").append(e.getClass().getSimpleName()).append(": ").append(msg(e)).append("\n");
-            }
-            int seriesCount = -1;
             List<Channel> series = new ArrayList<>();
             try {
+                appendCounts(b, "live", c.categories(false), c.streams(false));
+                appendCounts(b, "vod", c.categories(true), c.streams(true));
+                List<Category> sc = c.seriesCategories();
                 series = c.series();
-                seriesCount = series.size();
-                b.append("get_series: ").append(seriesCount).append(" series\n");
+                appendCounts(b, "series", sc, series);
+                for (int i = 0; i < c.seriesSampleKeys.size(); i++) {
+                    b.append("  series[").append(i).append("] keys: ").append(c.seriesSampleKeys.get(i)).append("\n");
+                }
             } catch (Exception e) {
-                b.append("get_series: FAILED ").append(e.getClass().getSimpleName()).append(": ").append(msg(e)).append("\n");
-            }
-            for (int i = 0; i < series.size() && i < 3; i++) {
-                Channel s0 = series.get(i);
-                b.append("  series[").append(i).append("] keys-ok name-len=")
-                        .append(s0.name == null ? 0 : s0.name.length())
-                        .append(" has-cover=").append(s0.logo != null).append("\n");
+                b.append("counts: FAILED ").append(msg(e)).append("\n");
+                continue;
             }
             if (!series.isEmpty()) {
                 String sid = series.get(0).id.startsWith("series:") ? series.get(0).id.substring(7) : series.get(0).id;
                 try {
                     List<Channel> eps = c.seriesEpisodes(sid);
-                    b.append("get_series_info: episodes=").append(eps.size()).append("\n");
+                    b.append("get_series_info: shape=")
+                            .append(c.lastInfoHasSeasons ? (c.lastInfoHasEpisodes ? "both" : "seasons") : (c.lastInfoHasEpisodes ? "episodes" : "neither"))
+                            .append(" episodes=").append(eps.size()).append("\n");
                     java.util.Map<String, Integer> perSeason = new java.util.TreeMap<>();
                     for (Channel e : eps) {
-                        String k = e.group == null ? "?" : e.group;
+                        String k = e.group != null && e.group.matches("[0-9]{1,4}") ? e.group : "unknown";
                         Integer n = perSeason.get(k);
                         perSeason.put(k, n == null ? 1 : n + 1);
                     }
@@ -117,13 +90,33 @@ public final class Diag {
             w.write(b.toString());
             w.close();
         } catch (Exception e) {
-            // fall through: the caller reports the path anyway
+            return null;
         }
         return out;
     }
 
+    private static void appendCounts(StringBuilder b, String type, List<Category> categories, List<Channel> channels) {
+        java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+        for (Channel channel : channels) {
+            String key = channel.groupId;
+            Integer n = counts.get(key);
+            counts.put(key, n == null ? 1 : n + 1);
+        }
+        b.append(type).append("_categories: ").append(categories.size()).append("\n");
+        b.append(type).append("_items: ").append(channels.size()).append("\n");
+        int assigned = 0;
+        for (int i = 0; i < categories.size(); i++) {
+            Integer n = counts.remove(categories.get(i).id);
+            if (n == null) n = 0;
+            assigned += n;
+            b.append("  category #").append(i + 1).append(": ").append(n).append("\n");
+        }
+        b.append("  unassigned_items: ").append(channels.size() - assigned).append("\n");
+    }
+
     private static String msg(Exception e) {
         String m = e.getMessage();
-        return m == null ? "" : m;
+        if (m != null && m.matches("HTTP [0-9]{3}|body over 200MB|incomplete or invalid JSON \\([0-9]+ chars\\)|unexpected JSON shape|reply too large for device memory")) return m;
+        return "request failed";
     }
 }

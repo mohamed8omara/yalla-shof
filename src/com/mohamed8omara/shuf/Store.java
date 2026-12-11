@@ -26,6 +26,8 @@ public class Store {
     private static final String K_LAST_SOURCE = "last_source";
     private static final String K_STREAM_MODE = "stream_mode";
     private static final String K_TMDB = "tmdb_key";
+    private static final String K_EXT_DL = "external_downloader";
+    private static final String K_EXT_PKG = "external_downloader_pkg";
 
     private static Store instance;
     private final SharedPreferences prefs;
@@ -140,6 +142,12 @@ public class Store {
         return favorites().contains(sourceId + "|" + channelKey);
     }
 
+    public void addFavorites(String sourceId, java.util.Collection<Channel> channels) {
+        Set<String> favs = favorites();
+        for (Channel c : channels) favs.add(sourceId + "|" + c.key());
+        prefs.edit().putStringSet(K_FAVS, favs).apply();
+    }
+
     public boolean toggleFavorite(String sourceId, String channelKey) {
         Set<String> favs = favorites();
         String key = sourceId + "|" + channelKey;
@@ -155,8 +163,34 @@ public class Store {
         return added;
     }
 
+    public void addEpisodeFavorites(String sourceId, java.util.Collection<Channel> channels) {
+        SharedPreferences.Editor edit = prefs.edit();
+        for (Channel c : channels) {
+            String sealed = Secure.encrypt(c.toJson());
+            if (sealed != null) edit.putString("bookmark:" + sourceId + "|" + c.key(), sealed);
+        }
+        edit.apply();
+        addFavorites(sourceId, channels);
+    }
+
+    public List<Channel> favoriteEpisodes(String sourceId) {
+        List<Channel> out = new ArrayList<>();
+        String prefix = sourceId + "|episode:";
+        for (String key : favorites()) {
+            if (!key.startsWith(prefix)) continue;
+            String text = Secure.decrypt(prefs.getString("bookmark:" + key, null));
+            if (text != null) {
+                Map<String, Object> data = Json.object(text);
+                if (data != null) out.add(Channel.fromJson(data));
+            }
+        }
+        return out;
+    }
+
     public void clearFavorites() {
-        prefs.edit().putStringSet(K_FAVS, new LinkedHashSet<String>()).apply();
+        SharedPreferences.Editor e = prefs.edit().putStringSet(K_FAVS, new LinkedHashSet<String>());
+        for (String k : prefs.getAll().keySet()) if (k.startsWith("bookmark:")) e.remove(k);
+        e.apply();
     }
 
     // ---------- settings ----------
@@ -184,7 +218,84 @@ public class Store {
 
     public String lastSource() { return prefs.getString(K_LAST_SOURCE, null); }
 
+    /** When on, downloads are handed to another app instead of being saved here. */
+    public boolean externalDownloader() { return prefs.getBoolean(K_EXT_DL, false); }
+
+    public void setExternalDownloader(boolean v) { prefs.edit().putBoolean(K_EXT_DL, v).apply(); }
+
+    public String externalPackage() { return prefs.getString(K_EXT_PKG, ""); }
+
+    public void setExternalPackage(String pkg) { prefs.edit().putString(K_EXT_PKG, pkg == null ? "" : pkg).apply(); }
+
     public void setLastSource(String id) { prefs.edit().putString(K_LAST_SOURCE, id).apply(); }
+
+    private static String progressPrefix(String id) { return "resume:" + id + "|"; }
+
+    private static String stableMediaKey(String key) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return android.util.Base64.encodeToString(hash, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
+        } catch (java.security.NoSuchAlgorithmException e) { throw new AssertionError(e); }
+    }
+
+    public long watchingPosition(String id, String key) {
+        if (id == null || key == null) return 0;
+        return prefs.getLong(progressPrefix(id) + stableMediaKey(key), 0);
+    }
+
+    public void saveWatching(String id, String key, String url, String title, String image, boolean episode, long position) {
+        if (id == null || key == null || url == null) return;
+        String k = progressPrefix(id) + stableMediaKey(key);
+        SharedPreferences.Editor e = prefs.edit();
+        if (position <= 0) e.remove(k).remove("meta:" + k);
+        else {
+            e.putLong(k, position);
+            if (!prefs.contains("meta:" + k)) {
+                Channel c = new Channel();
+                c.id = key; c.name = title; c.url = episode ? url : null; c.logo = episode ? image : null;
+                c.episode = episode; c.vod = true;
+                String sealed = Secure.encrypt(c.toJson());
+                if (sealed != null && sealed.startsWith("v1:")) e.putString("meta:" + k, sealed);
+            }
+        }
+        e.apply();
+    }
+
+    public Set<String> watchingKeys(String id) {
+        // Hashed keys, so URLs and credentials never appear as preference keys.
+        Set<String> out = new java.util.HashSet<>();
+        String prefix = progressPrefix(id);
+        for (String k : prefs.getAll().keySet()) if (k.startsWith(prefix)) out.add(k.substring(prefix.length()));
+        return out;
+    }
+
+    public boolean hasWatchingKey(Set<String> keys, String item) {
+        return !keys.isEmpty() && item != null && keys.contains(stableMediaKey(item));
+    }
+
+    public List<Channel> watchingEpisodes(String id) {
+        List<Channel> out = new ArrayList<>();
+        for (String key : watchingKeys(id)) {
+            String data = Secure.decrypt(prefs.getString("meta:" + progressPrefix(id) + key, null));
+            if (data != null) {
+                Map<String, Object> m = Json.object(data);
+                if (m != null) {
+                    Channel c = Channel.fromJson(m);
+                    if (c.episode && c.url != null) out.add(c);
+                }
+            }
+        }
+        return out;
+    }
+
+    public long accountExpiry(String id) { return prefs.getLong("xtream_expiry:" + id, 0); }
+
+    public void setAccountExpiry(String id, long value) {
+        if (id == null) return;
+        SharedPreferences.Editor e = prefs.edit();
+        if (value > 0) e.putLong("xtream_expiry:" + id, value); else e.remove("xtream_expiry:" + id);
+        e.apply();
+    }
 
     // ---------- playlist cache ----------
 
@@ -273,5 +384,18 @@ public class Store {
         String k = key == null ? "" : key.trim();
         if (k.isEmpty()) { prefs.edit().remove(K_TMDB).apply(); return; }
         try { prefs.edit().putString(K_TMDB, Secure.encrypt(k)).apply(); } catch (Exception ignored) { }
+    }
+
+    // ---- player engine preferences (libVLC) ----
+    public boolean decoderHw() { return prefs.getBoolean("decoder_hw", true); }
+
+    public void setDecoderHw(boolean v) { prefs.edit().putBoolean("decoder_hw", v).apply(); }
+
+    /** Subtitle text encoding for libVLC; null means let VLC detect it. */
+    public String subEncoding() { return prefs.getString("sub_enc", null); }
+
+    public void setSubEncoding(String v) {
+        if (v == null) prefs.edit().remove("sub_enc").apply();
+        else prefs.edit().putString("sub_enc", v).apply();
     }
 }

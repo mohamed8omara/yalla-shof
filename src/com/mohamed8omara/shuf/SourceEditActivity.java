@@ -16,6 +16,8 @@ public class SourceEditActivity extends Activity {
     private boolean xtream = true;
     private EditText name, server, user, pass, url;
     private TextView status;
+    private Source testedSource;
+    private long testedExpiry;
     private View groupXtream, groupM3u;
     private TextView typeXtream, typeM3u;
 
@@ -23,6 +25,7 @@ public class SourceEditActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.activity_source_edit);
+        findViewById(R.id.btn_back).setOnClickListener(v -> finish());
         store = Store.get(this);
         name = findViewById(R.id.name);
         server = findViewById(R.id.server);
@@ -109,15 +112,25 @@ public class SourceEditActivity extends Activity {
 
     private void save() {
         if (!validate()) return;
-        store.saveSource(build());
+        Source old = editing == null ? null : store.source(editing.id);
+        Source saved = build();
+        store.saveSource(saved);
+        if (sameAccount(saved, testedSource)) store.setAccountExpiry(saved.id, testedExpiry);
+        else if (!sameAccount(saved, old)) store.setAccountExpiry(saved.id, 0);
         Ui.toast(this, getString(R.string.saved));
         finish();
+    }
+
+    private static boolean sameAccount(Source a, Source b) {
+        return a != null && b != null && a.isXtream() && b.isXtream()
+            && java.util.Objects.equals(a.server, b.server) && java.util.Objects.equals(a.username, b.username)
+            && java.util.Objects.equals(a.password, b.password);
     }
 
     private void runTest() {
         if (!validate()) return;
         status.setText(R.string.testing);
-        final Source s = build();
+        final Source s = Source.fromJson(Json.object(build().toJson()));
         new Thread(new Runnable() {
             @Override public void run() {
                 String msg;
@@ -132,6 +145,8 @@ public class SourceEditActivity extends Activity {
                                 @Override public void run() { server.setText(resolved); }
                             });
                         }
+                        final long expiry = XtreamClient.accountExpiry(login);
+                        runOnUiThread(() -> { testedSource = s; testedExpiry = expiry; });
                         if (!XtreamClient.isActive(login)) {
                             Map<String, Object> info = Json.asObject(login.get("user_info"));
                             String st = info == null ? "?" : Json.str(info, "status", "?");

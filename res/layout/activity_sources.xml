@@ -37,6 +37,16 @@
         </LinearLayout>
 
         <ImageButton
+            android:id="@+id/btn_search"
+            android:layout_width="@dimen/player_btn"
+            android:layout_height="@dimen/player_btn"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_button_secondary"
+            android:src="@drawable/ic_search"
+            android:contentDescription="@string/search"
+            android:padding="10dp" />
+
+        <ImageButton
             android:id="@+id/btn_settings"
             android:layout_width="@dimen/player_btn"
             android:layout_height="@dimen/player_btn"

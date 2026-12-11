@@ -20,6 +20,20 @@ public final class Json {
         return p.value();
     }
 
+    /** For provider input: rejects partial or malformed values instead of returning a prefix. */
+    public static Object parseComplete(String text) {
+        Json p = new Json(text == null ? "" : text);
+        p.strict = true;
+        p.ws();
+        Object result = p.value();
+        p.ws();
+        if (p.i != p.s.length()) throw malformed();
+        return result;
+    }
+
+    private boolean strict;
+    private static IllegalArgumentException malformed() { return new IllegalArgumentException("incomplete or invalid JSON"); }
+
     @SuppressWarnings("unchecked")
     public static Map<String, Object> asObject(Object o) {
         return o instanceof Map ? (Map<String, Object>) o : null;
@@ -67,16 +81,22 @@ public final class Json {
     }
 
     private Object value() {
+        if (i >= s.length()) throw malformed();
         char c = s.charAt(i);
         switch (c) {
             case '{': return obj();
             case '[': return list();
             case '"': return string();
-            case 't': i += 4; return Boolean.TRUE;
-            case 'f': i += 5; return Boolean.FALSE;
-            case 'n': i += 4; return null;
+            case 't': literal("true"); return Boolean.TRUE;
+            case 'f': literal("false"); return Boolean.FALSE;
+            case 'n': literal("null"); return null;
             default: return number();
         }
+    }
+
+    private void literal(String s0) {
+        if (strict && !s.startsWith(s0, i)) throw malformed();
+        i += s0.length();
     }
 
     private Map<String, Object> obj() {
@@ -86,18 +106,22 @@ public final class Json {
         if (i < s.length() && s.charAt(i) == '}') { i++; return m; }
         while (i < s.length()) {
             ws();
-            if (s.charAt(i) != '"') { i++; continue; }
+            if (i >= s.length()) break;
+            if (s.charAt(i) != '"') { if (strict) throw malformed(); i++; continue; }
             String k = string();
             ws();
             if (i < s.length() && s.charAt(i) == ':') i++;
+            else if (strict) throw malformed();
             ws();
             if (i >= s.length()) break;
             m.put(k, value());
             ws();
             if (i < s.length() && s.charAt(i) == ',') { i++; continue; }
-            if (i < s.length() && s.charAt(i) == '}') { i++; break; }
+            if (i < s.length() && s.charAt(i) == '}') { i++; return m; }
+            if (strict) throw malformed();
             i++;
         }
+        if (strict) throw malformed();
         return m;
     }
 
@@ -112,9 +136,11 @@ public final class Json {
             l.add(value());
             ws();
             if (i < s.length() && s.charAt(i) == ',') { i++; continue; }
-            if (i < s.length() && s.charAt(i) == ']') { i++; break; }
+            if (i < s.length() && s.charAt(i) == ']') { i++; return l; }
+            if (strict) throw malformed();
             i++;
         }
+        if (strict) throw malformed();
         return l;
     }
 
@@ -123,7 +149,7 @@ public final class Json {
         i++;
         while (i < s.length()) {
             char c = s.charAt(i++);
-            if (c == '"') break;
+            if (c == '"') return b.toString();
             if (c == '\\' && i < s.length()) {
                 char e = s.charAt(i++);
                 switch (e) {
@@ -146,6 +172,7 @@ public final class Json {
                 b.append(c);
             }
         }
+        if (strict) throw malformed();
         return b.toString();
     }
 
@@ -156,7 +183,7 @@ public final class Json {
             if ((c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E') i++;
             else break;
         }
-        try { return Double.parseDouble(s.substring(st, i)); } catch (Exception e) { return null; }
+        try { return Double.parseDouble(s.substring(st, i)); } catch (Exception e) { if (strict) throw malformed(); return null; }
     }
 
     public static String quote(String v) {

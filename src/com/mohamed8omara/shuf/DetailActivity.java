@@ -22,11 +22,20 @@ import java.util.TreeMap;
  * Nothing here plays until the user taps the play button.
  */
 public class DetailActivity extends Activity {
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        DownloadSelection.onPickerResult(this, request, result, data);
+    }
     private Store store;
     private String name, url, sourceId, key, streamId, logo, seriesId;
     private boolean vod, series;
     private final Map<String, List<Channel>> panelSeasons = new TreeMap<>();
     private String panelError;
+    private final java.util.LinkedHashSet<Channel> selectedEpisodes = new java.util.LinkedHashSet<>();
+    private final java.util.Map<Channel, View> episodeRows = new java.util.LinkedHashMap<>();
+    private LinearLayout episodeActions;
+    private TextView episodeCount;
     private Tmdb.Item item;
     private LinearLayout seasons, episodes, similar;
     private TextView seasonsLabel, similarLabel, castLabel, cast, overview, meta, genres, title, hint;
@@ -82,7 +91,20 @@ public class DetailActivity extends Activity {
         if (isPanelSeries()) {
             // episodes come from the panel itself; TMDB only decorates the page
             hint.setVisibility(View.GONE);
-            if (hasKey) load(tmdbKey);
+            ImageView backdropImage = findViewById(R.id.backdrop);
+            backdropImage.setVisibility(View.GONE);
+            View hero = (View) backdropImage.getParent();
+            android.view.ViewGroup.LayoutParams heroParams = hero.getLayoutParams();
+            heroParams.height = dp(118);
+            hero.setLayoutParams(heroParams);
+            hero.setBackgroundResource(R.drawable.bg_hero_fallback);
+            TextView favorite = findViewById(R.id.play);
+            favorite.setText(store.isFavorite(sourceId, key) ? R.string.fav_remove : R.string.fav_add);
+            favorite.setOnClickListener(v -> {
+                boolean isFavorite = store.toggleFavorite(sourceId, key);
+                favorite.setText(isFavorite ? R.string.fav_remove : R.string.fav_add);
+            });
+            if (hasKey) load(tmdbKey); else showPanelOnly();
             loadPanelSeries();
         } else if (!hasKey) {
             showPanelOnly();
@@ -303,7 +325,8 @@ public class DetailActivity extends Activity {
         seasons.removeAllViews();
         for (final String key : panelSeasons.keySet()) {
             TextView chip = new TextView(this);
-            chip.setText(getString(R.string.season) + " " + key);
+            chip.setText(getString(R.string.season) + " " + key + "  ·  " + panelSeasons.get(key).size());
+            chip.setTag(key);
             chip.setTextSize(12);
             chip.setGravity(Gravity.CENTER);
             chip.setPadding(dp(14), dp(8), dp(14), dp(8));
@@ -323,7 +346,33 @@ public class DetailActivity extends Activity {
     }
 
     private void openPanelSeason(String key) {
+        selectedEpisodes.clear();
+        for (int idx = 0; idx < seasons.getChildCount(); idx++) {
+            View chip = seasons.getChildAt(idx);
+            boolean selected = key.equals(chip.getTag());
+            chip.setBackgroundResource(selected ? R.drawable.bg_home_card : R.drawable.bg_home_action);
+        }
+        episodeRows.clear();
         episodes.removeAllViews();
+        episodeActions = new LinearLayout(this);
+        episodeActions.setGravity(Gravity.CENTER_VERTICAL);
+        episodeActions.setOrientation(LinearLayout.HORIZONTAL);
+        episodeCount = new TextView(this);
+        episodeCount.setTextColor(getColor(R.color.text));
+        episodeActions.addView(episodeCount, new LinearLayout.LayoutParams(0, dp(48), 1));
+        episodeCount.setGravity(Gravity.CENTER_VERTICAL);
+        episodeAction(R.string.fav_add_many, v -> {
+            store.addEpisodeFavorites(sourceId, selectedEpisodes);
+            Ui.toast(this, getString(R.string.selected_n, selectedEpisodes.size()));
+            clearEpisodeSelection();
+        });
+        episodeAction(R.string.download, v -> {
+            DownloadSelection.enqueue(this, selectedEpisodes);
+            clearEpisodeSelection();
+        });
+        episodeAction(R.string.close, v -> clearEpisodeSelection());
+        episodes.addView(episodeActions);
+        episodeActions.setVisibility(View.GONE);
         List<Channel> list = panelSeasons.get(key);
         if (list == null) return;
         for (final Channel e : list) {
@@ -337,35 +386,80 @@ public class DetailActivity extends Activity {
             lp.bottomMargin = dp(6);
             row.setLayoutParams(lp);
 
-            TextView num = new TextView(this);
-            num.setText(String.valueOf(e.num));
-            num.setTextColor(getResources().getColor(R.color.accent));
-            num.setTextSize(13);
-            num.setMinWidth(dp(28));
-            row.addView(num);
-
+            ImageView thumb = new ImageView(this);
+            thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            LinearLayout.LayoutParams pic = new LinearLayout.LayoutParams(dp(84), dp(54));
+            pic.setMarginEnd(dp(10));
+            row.addView(thumb, pic);
+            ImageLoader.get().load(e.logo == null ? logo : e.logo, thumb, R.drawable.ic_series_home);
+            LinearLayout labels = new LinearLayout(this);
+            labels.setOrientation(LinearLayout.VERTICAL);
+            row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
             TextView nm = new TextView(this);
-            nm.setText(e.name);
-            nm.setTextColor(getResources().getColor(R.color.text));
-            nm.setTextSize(13);
-            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            nm.setLayoutParams(nlp);
-            row.addView(nm);
+            String display = e.name;
+            if (key.matches("[0-9]{1,3}") && e.num > 0) display += "  " + String.format(java.util.Locale.ROOT,"S%02dE%02d", Integer.parseInt(key), e.num);
+            nm.setText(display);
+            nm.setTextColor(getColor(R.color.text));
+            nm.setTextSize(14);
+            labels.addView(nm);
+            if (e.episodeDuration != null) {
+                TextView runtime = new TextView(this);
+                runtime.setText(e.episodeDuration);
+                runtime.setTextColor(getColor(R.color.text_dim));
+                runtime.setTextSize(12);
+                labels.addView(runtime);
+            }
 
             row.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
+                    if (!selectedEpisodes.isEmpty()) { toggleEpisode(e); return; }
                     Intent p = new Intent(DetailActivity.this, PlayerActivity.class);
                     p.putExtra("url", e.url);
                     p.putExtra("name", e.name);
                     p.putExtra("vod", true);
                     p.putExtra("source", sourceId);
                     p.putExtra("key", e.key());
+                    p.putExtra("episode", true);
+                    p.putExtra("logo", e.logo == null ? logo : e.logo);
                     p.putExtra("stream_id", e.id);
                     startActivity(p);
                 }
             });
+            episodeRows.put(e, row);
+            row.setOnLongClickListener(v -> { toggleEpisode(e); return true; });
+            row.setFocusable(true);
             episodes.addView(row);
         }
+    }
+
+    private void episodeAction(int label, View.OnClickListener action) {
+        TextView b = new TextView(this);
+        b.setText(label);
+        b.setTextColor(getColor(R.color.text));
+        b.setBackgroundResource(R.drawable.sel_chip);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(10), 0, dp(10), 0);
+        b.setFocusable(true);
+        b.setOnClickListener(action);
+        episodeActions.addView(b, new LinearLayout.LayoutParams(-2, dp(44)));
+    }
+
+    private void toggleEpisode(Channel c) {
+        if (!selectedEpisodes.remove(c)) selectedEpisodes.add(c);
+        refreshEpisodeSelection();
+    }
+
+    private void clearEpisodeSelection() { selectedEpisodes.clear(); refreshEpisodeSelection(); }
+
+    private void refreshEpisodeSelection() {
+        episodeActions.setVisibility(selectedEpisodes.isEmpty() ? View.GONE : View.VISIBLE);
+        episodeCount.setText(getString(R.string.selected_n, selectedEpisodes.size()));
+        for (Map.Entry<Channel, View> e : episodeRows.entrySet())
+            e.getValue().setAlpha(selectedEpisodes.isEmpty() || selectedEpisodes.contains(e.getKey()) ? 1f : 0.55f);
+    }
+
+    @Override public void onBackPressed() {
+        if (selectedEpisodes.isEmpty()) super.onBackPressed(); else clearEpisodeSelection();
     }
 
     private void buildSimilar() {
@@ -386,6 +480,7 @@ public class DetailActivity extends Activity {
         Intent i = new Intent(this, PlayerActivity.class);
         i.putExtra("url", url);
         i.putExtra("name", name);
+        i.putExtra("logo", logo);
         i.putExtra("vod", vod);
         i.putExtra("source", sourceId);
         i.putExtra("key", key);

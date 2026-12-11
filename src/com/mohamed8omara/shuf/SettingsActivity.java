@@ -15,14 +15,32 @@ public class SettingsActivity extends Activity {
     private Store store;
     private TextView valueAspect, valueBuffer;
 
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == 41 && result == RESULT_OK && data != null) {
+            SafStore.remember(this, data.getData());
+            updateDownloadDir(findViewById(R.id.value_download_dir));
+        }
+    }
+
+    private void updateDownloadDir(TextView value) {
+        if (value == null) return;
+        String label = SafStore.label(this);
+        value.setText(label == null ? R.string.download_dir_none : R.string.download_dir_set);
+        if (label != null) value.append(" " + label);
+    }
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.activity_settings);
+        findViewById(R.id.btn_back).setOnClickListener(v -> finish());
+        findViewById(R.id.btn_search).setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
         store = Store.get(this);
         valueAspect = findViewById(R.id.value_aspect);
         valueBuffer = findViewById(R.id.value_buffer);
-        ((TextView) findViewById(R.id.about)).setText(R.string.about_body);
+        ((TextView) findViewById(R.id.about)).setText(
+                getString(R.string.about_body) + "\n\n" + EngineFactory.ABOUT_ENGINE);
 
         final Switch numbers = findViewById(R.id.sw_numbers);
         numbers.setChecked(store.showNumbers());
@@ -69,6 +87,14 @@ public class SettingsActivity extends Activity {
         });
         Ui.focusLift(rowClear, 1.01f);
 
+        View rowDownloads = findViewById(R.id.row_downloads);
+        if (rowDownloads != null) {
+            rowDownloads.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    startActivity(new android.content.Intent(SettingsActivity.this, DownloadsActivity.class));
+                }
+            });
+        }
         View rowDiag = findViewById(R.id.row_diag);
         if (rowDiag != null) {
             rowDiag.setOnClickListener(new View.OnClickListener() {
@@ -79,7 +105,7 @@ public class SettingsActivity extends Activity {
                             final java.io.File f = Diag.write(SettingsActivity.this, store);
                             runOnUiThread(new Runnable() {
                                 @Override public void run() {
-                                    Ui.toast(SettingsActivity.this, getString(R.string.diag_done, f.getAbsolutePath()));
+                                    Ui.toast(SettingsActivity.this, f == null ? getString(R.string.diag_save_failed) : getString(R.string.diag_done, f.getAbsolutePath()));
                                 }
                             });
                         }
@@ -87,6 +113,34 @@ public class SettingsActivity extends Activity {
                 }
             });
         }
+        final TextView dirValue = findViewById(R.id.value_download_dir);
+        updateDownloadDir(dirValue);
+        findViewById(R.id.row_download_dir).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivityForResult(SafStore.picker(), 41);
+            }
+        });
+        final TextView extValue = findViewById(R.id.value_ext_app);
+        updateExternalApp(extValue);
+        final Switch extSwitch = findViewById(R.id.sw_ext_dl);
+        extSwitch.setChecked(store.externalDownloader());
+        extSwitch.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(android.widget.CompoundButton btn, boolean checked) {
+                store.setExternalDownloader(checked);
+                if (checked && store.externalPackage().isEmpty()) pickExternalApp();
+            }
+        });
+        View rowExtDl = findViewById(R.id.row_ext_dl);
+        rowExtDl.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { extSwitch.setChecked(!extSwitch.isChecked()); }
+        });
+        Ui.focusLift(rowExtDl, 1.01f);
+        View rowExtApp = findViewById(R.id.row_ext_app);
+        rowExtApp.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { pickExternalApp(); }
+        });
+        Ui.focusLift(rowExtApp, 1.01f);
+
         View rowSources = findViewById(R.id.row_sources);
         rowSources.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -106,6 +160,64 @@ public class SettingsActivity extends Activity {
             @Override public void onClick(View v) { Ui.disclaimer(SettingsActivity.this, store, false); }
         });
         Ui.focusLift(rowDisclaimer, 1.01f);
+    }
+
+    private void updateExternalApp(TextView value) {
+        if (value == null) return;
+        String pkg = store.externalPackage();
+        if (pkg == null || pkg.isEmpty()) {
+            value.setText(R.string.ext_app_none);
+        } else {
+            value.setText(ExternalDownloader.nameOf(this, pkg) + "  ·  " + pkg);
+        }
+    }
+
+    /** The known download managers, plus a field for any other app the user has. */
+    private void pickExternalApp() {
+        final String[][] known = ExternalDownloader.KNOWN;
+        final String[] labels = new String[known.length + 1];
+        for (int i = 0; i < known.length; i++) labels[i] = known[i][0] + "\n" + known[i][1];
+        labels[known.length] = getString(R.string.ext_add_own);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ext_choose_title)
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        if (which < known.length) {
+                            store.setExternalPackage(known[which][1]);
+                            updateExternalApp(findViewById(R.id.value_ext_app));
+                            Ui.toast(SettingsActivity.this, getString(R.string.ext_pkg_saved));
+                        } else {
+                            editExternalPackage();
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void editExternalPackage() {
+        final EditText input = new EditText(this);
+        input.setHint(R.string.ext_pkg_hint);
+        input.setTextSize(13);
+        input.setSingleLine(true);
+        input.setText(store.externalPackage());
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.ext_pkg_title)
+                .setView(input)
+                .setPositiveButton(R.string.save, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        String pkg = input.getText().toString().trim();
+                        if (!pkg.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+")) {
+                            Ui.toast(SettingsActivity.this, getString(R.string.ext_pkg_bad));
+                            return;
+                        }
+                        store.setExternalPackage(pkg);
+                        updateExternalApp(findViewById(R.id.value_ext_app));
+                        Ui.toast(SettingsActivity.this, getString(R.string.ext_pkg_saved));
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void editTmdb() {

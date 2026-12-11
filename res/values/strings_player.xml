@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pl_lock">قفل</string>
+    <string name="pl_unlock">فتح القفل</string>
+    <string name="pl_locked">الشاشة مقفلة، اضغط القفل للفتح</string>
+    <string name="pl_restart">إعادة</string>
+    <string name="pl_capture">لقطة</string>
+    <string name="pl_zoom">تكبير</string>
+    <string name="pl_mute">كتم</string>
+    <string name="pl_timer">مؤقت</string>
+    <string name="pl_sync">تزامن</string>
+    <string name="pl_decoder">فك الترميز</string>
+    <string name="pl_decoder_hw">تسريع عتاد (HW)</string>
+    <string name="pl_decoder_sw">برمجي (SW)</string>
+    <string name="pl_sub_file">ملف ترجمة خارجي</string>
+    <string name="pl_sub_encoding">ترميز الترجمة</string>
+    <string name="pl_enc_auto">تلقائي</string>
+    <string name="pl_capture_done">اللقطة اتحفظت في الجاليري</string>
+    <string name="pl_capture_failed">تعذر حفظ اللقطة</string>
+    <string name="pl_sleep_title">إيقاف التشغيل بعد</string>
+    <string name="pl_sleep_off">إلغاء المؤقت</string>
+    <string name="pl_sleep_set">سيتم إيقاف التشغيل بعد %1$s</string>
+    <string name="pl_minutes">%1$d دقيقة</string>
+    <string name="pl_error_hint">لم يستجب الرابط. جرّب زر الوضع (تلقائي / TS / HLS) أو أعد المحاولة.</string>
+    <string name="pl_tools">أدوات</string>
+    <string name="pl_zoom_fmt">تكبير %1$sx</string>
+    <string name="pl_not_in_light">غير متاح في النسخة الخفيفة</string>
+</resources>

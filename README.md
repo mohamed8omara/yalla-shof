@@ -11,7 +11,7 @@ An Arabic-first Android IPTV player for Xtream Codes and M3U sources. Full RTL i
 ### المميزات
 
 - إضافة مصادر تشغيل: حساب Xtream Codes (سيرفر + مستخدم + كلمة مرور) أو رابط M3U.
-- بيانات المصادر متخزنة مشفّرة على الجهاز (AES-GCM بمفتاح من Android Keystore)، ومفيش أي بيانات بتطلع لأي سيرفر غير سيرفر المشغّل نفسه.
+- بيانات المصادر متخزنة مشفّرة على الجهاز (AES-GCM بمفتاح من Android Keystore)، والتطبيق يتصل بمزوّد المصدر، ولو فعّلت TMDB ممكن يطلب بيانات الأفلام والمسلسلات منه.
 - قايمة قنوات بأقسامها، بحث، مفضلة، وأرقام قنوات.
 - معاينة لايف صامتة داخل شاشة القنوات، مع «دلوقتي» و«بعد كده» من دليل البرامج لو المصدر بيوفّره.
 - مشغل كامل الشاشة على Media3/ExoPlayer: تشغيل/إيقاف، تقديم وتأخير، اختيار مسار الصوت، اختيار الجودة، نسب العرض، مفضلة.
@@ -41,7 +41,24 @@ An Arabic-first Android IPTV player for Xtream Codes and M3U sources. Full RTL i
 
 الـ`build.sh` بيعمل: تجميع الموارد، ربطها مع موارد المكتبات، تجميع الجافا، d8، تجميع الـAPK، والتوقيع. الناتج `shuf-<version>.apk`.
 
+
+### نسختان: محرك كامل ومحرك خفيف
+
+نفس الكود بيطلع نسختين، والفرق في المحرك بس (اختيار وقت البناء):
+
+```bash
+ENGINE=vlc ABIS=arm64-v8a ./build.sh        # نسخة libVLC (كل الصيغ + ترجمة خارجية وترميز وتزامن + HW/SW)
+ENGINE=exo ABIS=arm64-v8a ./build.sh        # نسخة خفيفة Media3/ExoPlayer (من غير أي مكتبات أصلية)
+```
+
+- نسخة libVLC: arm64-v8a ≈ 24.5 ميجا · armeabi-v7a ≈ 21.8 ميجا (المكتبات الأصلية هي معظم الحجم).
+- النسخة الخفيفة: ≈ 2.9 ميجا للمعماريتين.
+- الأدوات اللي مش موجودة في النسخة الخفيفة (ترميز الترجمة، تزامن الترجمة، ملف ترجمة خارجي، تبديل HW/SW، التكبير) بتظهر برسالة «غير متاح في النسخة الخفيفة» بدل ما تبقى أزرار ميتة.
+- تراخيص المكتبات في `THIRD-PARTY-NOTICES.md`، وإشعار libVLC (LGPL 2.1) ظاهر كذلك في «حول التطبيق».
+
 > الـkeystore مش في الريبو. عشان تعمل نسخة موقّعة، استخدم مفتاحك الخاص وحطه في مسار بيقراه `build.sh`.
+
+راجع [متطلبات البناء](BUILD_REQUIREMENTS.md) لقائمة المكتبات وإعداد التوقيع.
 
 ### هيكل المشروع
 
@@ -65,7 +82,7 @@ Yalla Nshof is a player only. It does not provide, host or distribute any channe
 ### Features
 
 - Add sources: an Xtream Codes account (server, username, password) or an M3U URL.
-- Source credentials are stored encrypted on the device (AES-GCM with an Android Keystore key). Nothing is sent anywhere except your own provider's server.
+- Source credentials are stored encrypted on the device (AES-GCM with an Android Keystore key). The app connects to the source provider and can request movie or series metadata from TMDB if enabled.
 - Channel list with categories, search, favourites and channel numbers.
 - Muted live preview inside the channel screen, with NOW / NEXT from the provider's EPG when available.
 - Full-screen Media3/ExoPlayer player: play/pause, seek, audio track selection, quality selection, aspect ratios, favourite toggle.

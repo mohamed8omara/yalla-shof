@@ -2,6 +2,81 @@
 
 كل التغييرات المهمة في يلا نشوف بتتسجل هنا. الصيغة مبنية على [Keep a Changelog](https://keepachangelog.com/)، والترقيم على [SemVer](https://semver.org/).
 
+## [0.0.11] - 2026-12-11 (test build)
+
+### Fixed
+- **Episodes and movies are never refused as "live" any more.** The download guard asked whether the link ended in `.m3u8`, `.ts` or `.m2ts` and treated those as live streams, so a series episode the panel serves as HLS was refused with the live-stream message. The guard now asks only what the item is: a live channel (nothing to save), a series folder (its episodes are downloaded from its page), or an on-demand item (always downloadable). The URL's container no longer decides anything.
+- A live channel, a series folder and a broken link now each get their own Arabic message instead of one misleading sentence.
+
+### Added
+- **HLS downloads.** When a movie or an episode comes as a playlist, the segments are fetched in order and joined into one file: `.ts` for MPEG-TS, `.mp4` when the playlist uses fragmented MP4. Master playlists pick the highest-bandwidth variant, AES-128 encrypted playlists are decrypted (explicit `IV` or the media sequence number), and a download paused for playback resumes at the next segment instead of starting over.
+- **Hand downloads to another app.** Settings → «تحميل ببرنامج خارجي»: a list of known download managers (YTDLnis, 1DM, ADM, FDM, with their published package names) plus a field for any other app's package name. The real stream link is sent to that app; nothing is recorded in this app's download list, and the folder setting is not used. The chosen app is checked first: if it is not installed, or is installed but does not accept the link, the user is told plainly instead of losing the download. When the switch is off, downloads work exactly as before.
+- `<queries>` in the manifest, so Android 11+ can see the apps we hand a link to.
+
+### Changed
+- The empty download list now says to long-press a movie or an episode.
+
+### Sizes
+- libVLC build: arm64-v8a 24.5 MB · armeabi-v7a 21.8 MB
+- Light build: 2.9 MB
+
+**Verified on the emulator (Android 7.1, API 24):** an HLS episode downloads and lands in the chosen folder at 2,441,932 bytes, byte-identical to the sum of its nine segments; the external hand-off reaches a stand-in downloader app with the real stream link for both an episode and a movie; the settings screen shows the app list and the package field. **Not verified:** the AES-128 and master-playlist paths, the live refusal message on screen, and anything on محمد's phone or his real panel.
+
+
+
+### Added
+- The first download asks for the folder itself: if no download folder is saved yet, a short Arabic dialog says the app needs one folder to write its files into (MP4 / MKV / whatever the server serves) and that it is asked once only. The system folder picker opens straight from that dialog, the grant is stored, and the download that was queued starts as soon as the folder is chosen. Cancelling the picker says plainly that nothing was saved.
+- Player screenshots go to the phone gallery instead of the app's private data: `Pictures/YallaNshof`. Android 10 and newer write through MediaStore with `IS_PENDING`; Android 7-9 write the file and ask the media scanner to index it, with the normal storage permission requested at that moment (the manifest caps `WRITE_EXTERNAL_STORAGE` at API 28).
+- Screenshot capture now retries a failed surface copy and falls back to a window copy (Android 8+) and then to a frame pulled from the stream, so one flaky path no longer loses the picture.
+
+### Changed
+- The screenshot toast now shows the gallery path the picture went to.
+- A revoked download folder is forgotten, so the next download asks for one again instead of failing.
+
+### Sizes
+- libVLC build: arm64-v8a 24.5 MB · armeabi-v7a 21.8 MB
+- Light build: 2.9 MB, one APK for both architectures (no native libraries)
+
+**Verified on the emulator (Android 7.1, API 24):** no folder saved -> download tapped -> the Arabic dialog appears -> the picker opens -> choosing Movies resumes the download -> the file lands in `/sdcard/Movies` at 2,263,926 bytes. All variants build and sign.
+
+**Not verified yet:** the gallery screenshot end to end. On the emulator the frame copy from the video surface returns `ERROR_SOURCE_INVALID` (code 3) because the AVD renders in software; the window-copy fallback needs Android 8+ and the stream fallback returns no frame for the test file there. This needs a real phone to confirm.
+
+## [0.0.9] - 2026-12-10 (test build)
+
+### Added
+- Two builds from the same source: full (libVLC) and light (Media3/ExoPlayer) with an identical UI. Pick with `ENGINE=vlc` or `ENGINE=exo`.
+- New player UI: floating circular buttons over the video (lock, screenshot, zoom, mute, sleep timer, speed, subtitle sync, HW/SW, audio track, subtitles, quality, aspect, stream mode, favourite) plus a rotate button that flips orientation without stopping playback. Swipe for brightness (left) and volume (right), horizontal seek.
+- External subtitle file, subtitle encoding (UTF-8 / Windows-1256) and subtitle sync in the libVLC build.
+- User-chosen download folder through the Storage Access Framework; finished files are published there and show up in the Files app.
+
+### Changed
+- Landscape player fills the screen: libVLC output size now follows layout changes instead of a timer.
+- Tool row scrolls horizontally with fading edges; the close button stays visible but dimmed when the controls hide.
+- Seek bar is explicitly LTR: elapsed on the left, duration on the right.
+- Item kind (movie / episode / live) comes from the panel `stream_type`, never from the URL extension. Live channels have no timeline at all.
+
+### Sizes
+- libVLC build: arm64-v8a 24.5 MB · armeabi-v7a 21.8 MB
+- Light build: 2.9 MB for both architectures (no native libraries)
+
+### Licensing
+- libVLC is used as an LGPL-2.1 library through the official Maven artifact, dynamically linked and replaceable. See `THIRD-PARTY-NOTICES.md` and the in-app About screen.
+
+**Verified:** both builds for both architectures build and sign; a movie and a real HLS live channel play on the emulator in both builds; the live badge shows only for live streams; landscape fills the screen.
+
+**Still needs a real device:** the SAF download folder end to end, external subtitles and Windows-1256 on real files, downloads on a slow network.
+
+## [0.0.7] - 2026-12-10 (نسخة اختبار)
+
+- اتشال شريط التنقل السفلي من الرئيسية والقنوات واتشالت المساحة المحجوزة له. التنقل من كروت الرئيسية وزر الرجوع.
+- بحث واحد في القنوات والأفلام والمسلسلات للمصدر الحالي. النتائج في أقسام منفصلة. البحث بفهرس في الذاكرة ويتعامل مع العربي من غير تشكيل والإنجليزي.
+- التحديد المتعدد بالضغط المطول وإضافة العناصر للمفضلة. تحميل ملفات الفيديو المباشرة في طابور واحد، مع تقدم وإلغاء واستكمال عبر Range لو السيرفر يدعمه. لما التشغيل يطلب الاتصال، التحميل يقف قبل فتح اتصال المشغل. مفيش إعادة تلقائية بعد الخطأ، ومفيش تنزيل للبث الحي أو HLS في النسخة دي.
+- التقرير التشخيصي يعرض أعداد القنوات والأفلام والمسلسلات لكل تصنيف وشكل رد الحلقات، بدون بيانات الدخول أو الروابط. الرد المقطوع أو غير الصالح يظهر كخطأ بدل ما يرجع عناصر ناقصة في صمت. حد الحماية الحالي للرد الواحد 200 ميجابايت، وممكن ذاكرة الجهاز تفرض حد أقل.
+
+**اتحققنا من:** البناء والتوقيع وبيانات حزمة 0.0.7 (versionCode 7، Android 7 أو أحدث). البحث العربي والإنجليزي وتصنيف النتائج على 250,003 عنصر تجريبي، ورفض نماذج JSON مقطوعة.
+
+**لسه محتاج اختبار على جهاز:** التحديد والتحميل والإشعار والاستكمال، شكل الرئيسية والقنوات بعد إزالة الشريط، والبحث والمسلسلات على بيانات الاشتراك الحقيقية. لا توجد لقطات مؤكدة لهذه النسخة حتى الآن. لم نختبر على سيرفر الاشتراك ولم يُدمج ملف إضافي.
+
 ## [0.0.6] — 2026-12-10
 
 ### أضيف

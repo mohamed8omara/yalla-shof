@@ -13,6 +13,9 @@ public class Channel {
     public int num;
     public boolean vod;
     public boolean series;
+    public boolean episode;
+    public long addedAt;
+    public String episodeDuration;
 
     public String toJson() {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -25,6 +28,9 @@ public class Channel {
         m.put("num", num);
         m.put("vod", vod);
         m.put("series", series);
+        m.put("episode", episode);
+        m.put("added_at", addedAt);
+        m.put("episode_duration", episodeDuration);
         StringBuilder b = new StringBuilder("{");
         boolean first = true;
         for (Map.Entry<String, Object> e : m.entrySet()) {
@@ -50,6 +56,9 @@ public class Channel {
         c.num = (int) Json.num(m, "num", 0);
         c.vod = Boolean.TRUE.equals(m.get("vod"));
         c.series = Boolean.TRUE.equals(m.get("series"));
+        c.episode = Boolean.TRUE.equals(m.get("episode"));
+        c.addedAt = Json.num(m, "added_at", 0);
+        c.episodeDuration = Json.str(m, "episode_duration");
         return c;
     }
 

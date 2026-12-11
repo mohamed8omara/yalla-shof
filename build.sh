@@ -3,12 +3,28 @@
 set -e
 export JAVA_HOME=${JAVA_HOME:-/home/sandbox/jdk17}
 export PATH=$JAVA_HOME/bin:$PATH
-SDK=/home/sandbox/android-sdk
+SDK=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/android-sdk}}
 BT=$SDK/build-tools/34.0.0
 PLAT=$SDK/platforms/android-34/android.jar
 APP=$(cd "$(dirname "$0")" && pwd)
-OUT=${OUT:-/downloads/shuf-0.0.6.apk}
+OUT=${OUT:-$APP/dist/shuf-0.0.10.apk}
+mkdir -p "$(dirname "$OUT")"
+shopt -s nullglob
 cd "$APP"
+if [ ! -x "$BT/aapt2" ] || [ ! -r "$PLAT" ]; then
+  printf '%s\n' 'Android SDK platform 34 and build-tools 34.0.0 are required.' >&2
+  exit 1
+fi
+ENGINE=${ENGINE:-vlc}
+jars=()
+for j in libs/*.jar; do
+  if [ "$ENGINE" = "exo" ] && [ "$(basename "$j")" = "libvlc.jar" ]; then continue; fi
+  jars+=("$j")
+done
+if [ "${#jars[@]}" -eq 0 ]; then
+  printf '%s\n' 'Missing dependencies: see BUILD_REQUIREMENTS.md.' >&2
+  exit 1
+fi
 rm -rf build && mkdir -p build/flat build/classes build/dex build/gen
 
 echo "[1/6] resources"
@@ -35,25 +51,41 @@ $BT/aapt2 link -o build/app.unsigned.apk -I "$PLAT" --manifest AndroidManifest.x
 echo "[3/6] javac"
 CP="$PLAT"
 for j in libs/*.jar; do CP="$CP:$j"; done
+if [ ! -d "engine/$ENGINE" ]; then
+  printf '%s\n' "Unknown engine: $ENGINE (use vlc or exo)." >&2
+  exit 1
+fi
 javac -encoding UTF-8 -source 11 -target 11 -nowarn -classpath "$CP" -d build/classes \
-  $(find src build/gen -name '*.java')
+  $(find src build/gen -name '*.java') $(find "engine/$ENGINE" -name '*.java')
 
 echo "[4/6] d8"
-LIBS=$(ls libs/*.jar)
 $BT/d8 --lib "$PLAT" --min-api 24 --output build/dex \
-  $(find build/classes -name '*.class') $LIBS
+  $(find build/classes -name '*.class') "${jars[@]}"
 
 echo "[5/6] package"
 cp build/app.unsigned.apk build/app.apk
 (cd build/dex && zip -q -j ../app.apk classes.dex)
+# native libraries (libVLC): package only the ABIs we ship, so one APK stays small
+if [ "$ENGINE" = "vlc" ]; then
+for abi in ${ABIS:-arm64-v8a armeabi-v7a}; do
+  if [ -d "jni/$abi" ]; then
+    rm -rf "build/lib"; mkdir -p "build/lib"
+    cp -r "jni/$abi" "build/lib/$abi"
+    (cd build && zip -q -y -r app.apk "lib/$abi")
+  fi
+done
+fi
 $BT/zipalign -f 4 build/app.apk build/app.aligned.apk
 
 echo "[6/6] sign"
-KS=${KS:-/home/sandbox/keystore.jks}
-if [ ! -f "$KS" ]; then
-  $JAVA_HOME/bin/keytool -genkeypair -keystore "$KS" -alias shuf -keyalg RSA -keysize 2048 \
-    -validity 10000 -storepass android -keypass android -dname "CN=Shuf, O=Shuf, C=EG" >/dev/null 2>&1
+KS=${KS:-$HOME/keystore.jks}
+if [ ! -r "$KS" ]; then
+  printf '%s\n' 'Set KS to your signing keystore. See BUILD_REQUIREMENTS.md.' >&2
+  exit 1
 fi
-$BT/apksigner sign --ks "$KS" --ks-pass pass:android --key-pass pass:android --out "$OUT" build/app.aligned.apk
-$BT/apksigner verify --print-certs "$OUT" | head -4
+: "${KSPASS:?Set KSPASS to the keystore password}"
+KEYPASS=${KEYPASS:-$KSPASS}
+export KSPASS KEYPASS
+$BT/apksigner sign --ks "$KS" --ks-pass env:KSPASS --key-pass env:KEYPASS --out "$OUT" build/app.aligned.apk
+$BT/apksigner verify --print-certs "$OUT"
 ls -l "$OUT"

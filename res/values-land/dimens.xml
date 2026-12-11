@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="preview_height">110dp</dimen>
+    <dimen name="hero_height">118dp</dimen>
+    <dimen name="cats_width">170dp</dimen>
+    <dimen name="row_height">58dp</dimen>
+</resources>

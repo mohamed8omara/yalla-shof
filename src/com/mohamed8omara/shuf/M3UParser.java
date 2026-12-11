@@ -29,7 +29,7 @@ public final class M3UParser {
                 logo = attr(line, "tvg-logo");
                 tvgId = attr(line, "tvg-id");
                 String g = attr(line, "group-title");
-                if (g != null && !g.isEmpty()) group = g;
+                group = g;
                 String n = afterComma(line);
                 if (n == null || n.isEmpty()) n = attr(line, "tvg-name");
                 name = n;
@@ -47,11 +47,18 @@ public final class M3UParser {
                 c.groupId = c.group;
                 c.id = tvgId != null && !tvgId.isEmpty() ? tvgId + "@" + line : line;
                 c.num = num;
-                c.vod = looksLikeVod(line);
+                try {
+                    String path = new java.net.URI(line).getPath();
+                    c.series = path != null && path.startsWith("/series/");
+                } catch (java.net.URISyntaxException ignored) { }
+                c.episode = c.series;
+                c.vod = c.series || looksLikeVod(line);
                 out.add(c);
                 name = null;
                 logo = null;
                 tvgId = null;
+                group = null;
+                extGrp = null;
                 pending = false;
             }
         }

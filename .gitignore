@@ -7,3 +7,5 @@ libres/
 *.idsig
 .gradle/
 local.properties
+
+dist/

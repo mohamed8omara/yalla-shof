@@ -27,6 +27,7 @@ public class SourcesActivity extends Activity {
         super.onCreate(b);
         setContentView(R.layout.activity_sources);
         store = Store.get(this);
+        findViewById(R.id.btn_search).setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
         ListView list = findViewById(R.id.list_sources);
         adapter = new Adapter();
         list.setAdapter(adapter);

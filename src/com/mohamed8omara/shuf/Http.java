@@ -1,6 +1,5 @@
 package com.mohamed8omara.shuf;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -50,54 +49,49 @@ public final class Http {
     }
 
     public static String getAuth(String url, String token) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(20000);
-        c.setReadTimeout(45000);
-        c.setRequestProperty("User-Agent", UA);
-        c.setRequestProperty("Accept-Encoding", "gzip");
-        c.setRequestProperty("Authorization", "Bearer " + token);
-        c.setInstanceFollowRedirects(true);
-        int code = c.getResponseCode();
-        InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-        if (in == null) { c.disconnect(); throw new IOException("HTTP " + code); }
-        String enc = c.getContentEncoding();
-        if (enc != null && enc.toLowerCase().contains("gzip")) in = new GZIPInputStream(in);
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        byte[] buf = new byte[16384];
-        int n; int total = 0;
-        while ((n = in.read(buf)) > 0) { total += n; if (total > MAX_BYTES) throw new IOException("body over 200MB"); bos.write(buf, 0, n); }
-        in.close(); c.disconnect();
-        return new String(bos.toByteArray(), "UTF-8");
+        return read(url, null, token);
     }
 
     public static String get(String url, String referer) throws IOException {
+        return read(url, referer, null);
+    }
+
+    private static String read(String url, String referer, String token) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(20000);
-        c.setReadTimeout(45000);
-        c.setRequestProperty("User-Agent", UA);
-        c.setRequestProperty("Accept-Encoding", "gzip");
-        if (referer != null) c.setRequestProperty("Referer", referer);
-        c.setInstanceFollowRedirects(true);
-        int code = c.getResponseCode();
-        InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-        if (in == null) {
-            c.disconnect();
-            throw new IOException("HTTP " + code);
-        }
-        String enc = c.getContentEncoding();
-        if (enc != null && enc.toLowerCase().contains("gzip")) in = new GZIPInputStream(in);
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        byte[] buf = new byte[16384];
-        int n;
-        int total = 0;
-        while ((n = in.read(buf)) > 0) {
-            total += n;
-            if (total > MAX_BYTES) throw new IOException("body over 200MB");
-            bos.write(buf, 0, n);
-        }
-        try { in.close(); } catch (Exception ignored) { }
-        c.disconnect();
-        if (code >= 400) throw new IOException("HTTP " + code);
-        return new String(bos.toByteArray(), StandardCharsets.UTF_8);
+        try {
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(45000);
+            c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("Accept-Encoding", "gzip");
+            if (referer != null) c.setRequestProperty("Referer", referer);
+            if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
+            int code = c.getResponseCode();
+            if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
+            if (code == 206) throw new IOException("incomplete or invalid JSON (0 chars)");
+            String encoding = c.getContentEncoding();
+            boolean gzip = encoding != null && encoding.toLowerCase(java.util.Locale.ROOT).contains("gzip");
+            try (InputStream raw = c.getInputStream();
+                 InputStream in = gzip ? new GZIPInputStream(raw) : raw;
+                 java.io.Reader reader = new java.io.InputStreamReader(new java.io.FilterInputStream(in) {
+                     long count;
+                     private void account(int n) throws IOException {
+                         if (n > 0 && (count += n) > MAX_BYTES) throw new IOException("body over 200MB");
+                     }
+                     @Override public int read() throws IOException {
+                         int x = super.read(); account(x < 0 ? 0 : 1); return x;
+                     }
+                     @Override public int read(byte[] b, int off, int len) throws IOException {
+                         int n = super.read(b, off, len); account(n); return n;
+                     }
+                 }, StandardCharsets.UTF_8)) {
+                StringBuilder text = new StringBuilder();
+                char[] buf = new char[16384];
+                int n;
+                while ((n = reader.read(buf)) != -1) text.append(buf, 0, n);
+                return text.toString();
+            } catch (OutOfMemoryError e) {
+                throw new IOException("reply too large for device memory");
+            }
+        } finally { c.disconnect(); }
     }
 }

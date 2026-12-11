@@ -45,6 +45,8 @@ public class XtreamClient {
 
     /** Size in characters of the last panel reply, so a truncated or empty answer is visible. */
     public int lastBodyBytes;
+    public final List<List<String>> seriesSampleKeys = new ArrayList<>();
+    public boolean lastInfoHasSeasons, lastInfoHasEpisodes;
 
     /** Calls the panel API and remembers the scheme (http/https) that actually worked. */
     private String call(String action) throws IOException {
@@ -64,10 +66,29 @@ public class XtreamClient {
         return b.toString();
     }
 
+    private Object parsed(String action) throws IOException {
+        String text = call(action);
+        try { return Json.parseComplete(text); }
+        catch (IllegalArgumentException e) { throw new IOException("incomplete or invalid JSON (" + text.length() + " chars)"); }
+        catch (OutOfMemoryError e) { throw new IOException("reply too large for device memory"); }
+    }
+
+    private List<Object> array(String action) throws IOException {
+        List<Object> a = Json.asArray(parsed(action));
+        if (a == null) throw new IOException("unexpected JSON shape");
+        return a;
+    }
+
     public Map<String, Object> login() throws IOException {
-        Map<String, Object> m = Json.object(call(null));
+        Map<String, Object> m = Json.asObject(parsed(null));
         if (m == null) throw new IOException("رد غير مفهوم من السيرفر");
         return m;
+    }
+
+    public static long accountExpiry(Map<String, Object> login) {
+        Map<String, Object> info = Json.asObject(login == null ? null : login.get("user_info"));
+        long exp = Json.num(info, "exp_date", 0);
+        return exp >= 946684800L && exp <= 4102444800L ? exp : 0;
     }
 
     public static boolean isActive(Map<String, Object> login) {
@@ -81,7 +102,7 @@ public class XtreamClient {
 
     public List<Category> categories(boolean vod) throws IOException {
         String action = vod ? "get_vod_categories" : "get_live_categories";
-        List<Object> arr = Json.asArray(Json.parse(call(action)));
+        List<Object> arr = array(action);
         List<Category> out = new ArrayList<>();
         if (arr == null) return out;
         for (Object o : arr) {
@@ -96,7 +117,7 @@ public class XtreamClient {
 
     public List<Channel> streams(boolean vod) throws IOException {
         String action = vod ? "get_vod_streams" : "get_live_streams";
-        List<Object> arr = Json.asArray(Json.parse(call(action)));
+        List<Object> arr = array(action);
         List<Channel> out = new ArrayList<>();
         if (arr == null) return out;
         for (Object o : arr) {
@@ -110,7 +131,11 @@ public class XtreamClient {
             c.logo = Json.str(m, "stream_icon");
             c.groupId = Json.str(m, "category_id");
             c.num = (int) Json.num(m, "num", 0);
-            c.vod = vod;
+            String streamType = Json.str(m, "stream_type");
+            if ("movie".equalsIgnoreCase(streamType)) c.vod = true;
+            else if ("live".equalsIgnoreCase(streamType)) c.vod = false;
+            else c.vod = vod;
+            c.addedAt = Json.num(m, "added", 0);
             if (vod) {
                 String ext = Json.str(m, "container_extension", "mp4");
                 c.url = base + "/movie/" + enc(user) + "/" + enc(pass) + "/" + id + "." + ext;
@@ -126,7 +151,7 @@ public class XtreamClient {
     // ---- series (panel side) -------------------------------------------------
 
     public List<Category> seriesCategories() throws IOException {
-        List<Object> arr = Json.asArray(Json.parse(call("get_series_categories")));
+        List<Object> arr = array("get_series_categories");
         List<Category> out = new ArrayList<>();
         if (arr == null) return out;
         for (Object o : arr) {
@@ -140,9 +165,19 @@ public class XtreamClient {
 
     /** Series list from the panel (get_series). Each entry is a series, not an episode. */
     public List<Channel> series() throws IOException {
-        List<Object> arr = Json.asArray(Json.parse(call("get_series")));
+        List<Object> arr = array("get_series");
         List<Channel> out = new ArrayList<>();
         if (arr == null) return out;
+        seriesSampleKeys.clear();
+        for (int i = 0; i < Math.min(3, arr.size()); i++) {
+            Map<String, Object> row = Json.asObject(arr.get(i));
+            List<String> keys = new ArrayList<>();
+            if (row != null) for (String k : row.keySet()) {
+                // Provider-defined field names only, never values, URLs, or arbitrary keys.
+                if (java.util.Arrays.asList("num", "name", "series_id", "cover", "plot", "cast", "director", "genre", "releaseDate", "release_date", "last_modified", "rating", "rating_5based", "backdrop_path", "youtube_trailer", "episode_run_time", "category_id", "category_ids").contains(k)) keys.add(k);
+            }
+            seriesSampleKeys.add(keys);
+        }
         for (Object o : arr) {
             Map<String, Object> m = Json.asObject(o);
             if (m == null) continue;
@@ -155,6 +190,7 @@ public class XtreamClient {
             c.groupId = Json.str(m, "category_id");
             c.vod = true;
             c.series = true;
+            c.addedAt = Json.num(m, "added", 0);
             out.add(c);
         }
         return out;
@@ -162,9 +198,11 @@ public class XtreamClient {
 
     /** Episodes of one series (get_series_info), already mapped to the panel's real stream URLs. */
     public List<Channel> seriesEpisodes(String seriesId) throws IOException {
-        Map<String, Object> root = Json.object(call("get_series_info&series_id=" + enc(seriesId)));
+        Map<String, Object> root = Json.asObject(parsed("get_series_info&series_id=" + enc(seriesId)));
         List<Channel> out = new ArrayList<>();
-        if (root == null) return out;
+        if (root == null) throw new IOException("unexpected JSON shape");
+        lastInfoHasSeasons = root.containsKey("seasons");
+        lastInfoHasEpisodes = root.containsKey("episodes");
         Map<String, Object> eps = Json.asObject(root.get("episodes"));
         if (eps != null) {
             for (Map.Entry<String, Object> e : eps.entrySet()) {
@@ -179,7 +217,16 @@ public class XtreamClient {
                     if (eid == null) continue;
                     String ext = Json.str(m, "container_extension", "mp4");
                     Channel c = new Channel();
-                    c.id = eid;
+                    c.id = "episode:" + eid;
+                    c.episode = true;
+                    c.vod = true;
+                    Map<String, Object> info = Json.asObject(m.get("info"));
+                    c.logo = Json.str(info, "movie_image");
+                    long duration = Json.num(info, "duration_secs", 0);
+                    String durationText = Json.str(info, "duration");
+                    if (duration > 0 && duration < 86400L) c.episodeDuration = String.format(java.util.Locale.ROOT,
+                            "%d:%02d:%02d", duration / 3600, duration / 60 % 60, duration % 60);
+                    else if (durationText != null && durationText.matches("[0-9]{1,2}:[0-9]{2}(:[0-9]{2})?")) c.episodeDuration = durationText;
                     c.vod = true;
                     c.num = (int) Json.num(m, "episode_num", 0);
                     String t = Json.str(m, "title", "");
