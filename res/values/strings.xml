@@ -251,4 +251,15 @@
     <string name="ext_not_chosen">اختار برنامج التحميل من الإعدادات الأول</string>
     <string name="ext_not_installed">%1$s مش متسطب على التليفون</string>
     <string name="ext_not_accepted">%1$s متسطب بس مش بيقبل اللينك ده</string>
+    <string name="dl_pause_all">إيقاف الكل</string>
+    <string name="dl_resume_all">تشغيل الكل</string>
+    <string name="dl_clear_done">مسح المنتهي</string>
+    <string name="dl_quality_title">جودة التحميل</string>
+    <string name="dl_quality_auto">أعلى جودة</string>
+    <string name="set_retry">فاصل إعادة المحاولة</string>
+    <string name="set_retry_sub">لو التحميل فشل بسبب الشبكة</string>
+    <string name="retry_auto">تلقائي (5 ثانية وبيزيد)</string>
+    <string name="retry_secs">%1$d ثانية</string>
+    <string name="dl_copy_link">نسخ الرابط</string>
+    <string name="dl_copied">الرابط اتنسخ</string>
 </resources>

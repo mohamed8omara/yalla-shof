@@ -98,6 +98,8 @@ public final class Downloader {
         public String chain;
         public String cookieHdr;
         public String referer;
+        /** The quality the user chose from the master playlist, or null for the best one. */
+        public String quality;
         /** True when the link is a playlist, so done/total are segments, not bytes. */
         public boolean hls;
         /** Bytes written so far (for both kinds of job) and the measured speed. */
@@ -414,6 +416,40 @@ public final class Downloader {
         }
     }
 
+    /** Every running or queued job stops where it is and keeps its part file. */
+    public void pauseAll() {
+        for (Job j : jobs) {
+            if (j.state == RUNNING || j.state == QUEUED) { j.pauseRequested = true; j.retryAt = 0; }
+        }
+        save();
+        notifyChanged();
+        startWorker();
+    }
+
+    /** Everything that is not moving starts again: paused carries on, failed tries once more. */
+    public void resumeAll() {
+        for (Job j : jobs) {
+            if (j.state == PAUSED) j.pauseRequested = false;
+            else if (j.state == FAILED || j.state == CANCELED) { j.attempts = 0; j.error = null; }
+            if (j.state != DONE) j.state = QUEUED;
+        }
+        save();
+        notifyChanged();
+        startWorker();
+    }
+
+    /** Drops the finished and cancelled rows; the saved files stay where they are. */
+    public int clearFinished() {
+        int n = 0;
+        for (int i = jobs.size() - 1; i >= 0; i--) {
+            int st = jobs.get(i).state;
+            if (st == DONE || st == CANCELED) { jobs.remove(i); n++; }
+        }
+        save();
+        notifyChanged();
+        return n;
+    }
+
     public void remove(String id) {
         for (int i = 0; i < jobs.size(); i++) {
             Job j = jobs.get(i);
@@ -504,7 +540,8 @@ public final class Downloader {
             if (temporary(e, detail) && j.attempts < 6) {
                 // the network or the panel is not answering: wait longer each time, then try again
                 j.attempts++;
-                long waitSeconds = Math.min(120, 5L * (1L << (j.attempts - 1)));
+                int fixed = Store.get(ctx).retrySeconds();
+                long waitSeconds = fixed > 0 ? fixed : Math.min(120, 5L * (1L << (j.attempts - 1)));
                 j.retryAt = System.currentTimeMillis() + waitSeconds * 1000L;
                 j.error = ctx.getString(R.string.dl_waiting_network, waitSeconds);
                 j.state = QUEUED;
@@ -796,7 +833,7 @@ public final class Downloader {
     private boolean runHls(Job j, String target) throws Exception {
         String playlistUrl = target;
         String text = fetchText(playlistUrl, j);
-        String variant = pickVariant(text);
+        String variant = pickVariantFor(text, j.quality);
         if (variant != null) {
             playlistUrl = resolve(playlistUrl, variant);
             text = fetchText(playlistUrl, j);
@@ -1083,6 +1120,72 @@ public final class Downloader {
         } finally {
             c.disconnect();
         }
+    }
+
+    /** The quality names a master playlist offers, best first. Empty when this is a media playlist. */
+    public java.util.List<String> qualityLabels(String url) {
+        java.util.List<String> out = new ArrayList<>();
+        try {
+            String text = fetchText(url, null);
+            if (text == null || !text.contains("#EXT-X-STREAM-INF")) return out;
+            for (String[] v : variants(text)) if (!out.contains(v[0])) out.add(v[0]);
+        } catch (Exception e) {
+            android.util.Log.i("ShufDl", "quality list failed: " + e);
+        }
+        return out;
+    }
+
+    /** The variant matching the chosen quality name, or the best one when it is not there. */
+    private static String pickVariantFor(String text, String want) {
+        if (!text.contains("#EXT-X-STREAM-INF")) return null;
+        java.util.List<String[]> list = variants(text);
+        if (list.isEmpty()) return null;
+        if (want != null) for (String[] v : list) if (v[0].equals(want)) return v[1];
+        return list.get(0)[1];
+    }
+
+    /** [label, url] pairs of a master playlist, best first: 1080p, 720p, 2.5 Mbps ... */
+    private static java.util.List<String[]> variants(String text) {
+        java.util.List<String[]> out = new ArrayList<>();
+        String[] lines = text.split("\n");
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].trim();
+            if (!line.startsWith("#EXT-X-STREAM-INF")) continue;
+            String res = attr(line, "RESOLUTION");
+            String label = null;
+            if (res != null && res.contains("x")) {
+                String height = res.substring(res.indexOf('x') + 1).trim();
+                if (height.matches("[0-9]{3,4}")) label = height + "p";
+            }
+            if (label == null) {
+                long bw = parseLong(attr(line, "BANDWIDTH"));
+                if (bw > 0) label = String.format(java.util.Locale.ROOT, "%.1f Mbps", bw / 1000000f);
+            }
+            if (label == null) label = "auto";
+            for (int k = i + 1; k < lines.length; k++) {
+                String next = lines[k].trim();
+                if (next.isEmpty() || next.startsWith("#")) continue;
+                out.add(new String[]{label, next});
+                break;
+            }
+        }
+        java.util.Collections.sort(out, new java.util.Comparator<String[]>() {
+            @Override public int compare(String[] a, String[] b) { return rank(b[0]) - rank(a[0]); }
+        });
+        return out;
+    }
+
+    private static int rank(String label) {
+        if (label.endsWith("p")) {
+            try { return Integer.parseInt(label.substring(0, label.length() - 1)) * 1000; }
+            catch (Exception ignored) { }
+        }
+        int dot = label.indexOf('.');
+        if (dot > 0 && label.endsWith("Mbps")) {
+            try { return (int) (Float.parseFloat(label.substring(0, dot + 2)) * 100); }
+            catch (Exception ignored) { }
+        }
+        return 0;
     }
 
     /** The highest-bandwidth variant of a master playlist, or null when this is already a media playlist. */

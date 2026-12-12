@@ -130,6 +130,29 @@ public class SettingsActivity extends Activity {
                 if (checked && store.externalPackage().isEmpty()) pickExternalApp();
             }
         });
+        final TextView retryValue = findViewById(R.id.value_retry);
+        updateRetryValue(retryValue);
+        findViewById(R.id.row_retry).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final int[] options = {0, 5, 15, 30, 60};
+                final String[] labels = new String[options.length];
+                labels[0] = getString(R.string.retry_auto);
+                for (int i = 1; i < options.length; i++) labels[i] = getString(R.string.retry_secs, options[i]);
+                int current = 0;
+                for (int i = 0; i < options.length; i++) if (options[i] == store.retrySeconds()) current = i;
+                new AlertDialog.Builder(SettingsActivity.this)
+                        .setTitle(R.string.set_retry)
+                        .setSingleChoiceItems(labels, current, new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int which) {
+                                store.setRetrySeconds(options[which]);
+                                updateRetryValue(retryValue);
+                                d.dismiss();
+                            }
+                        })
+                        .show();
+            }
+        });
+
         View rowExtDl = findViewById(R.id.row_ext_dl);
         rowExtDl.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { extSwitch.setChecked(!extSwitch.isChecked()); }
@@ -165,6 +188,11 @@ public class SettingsActivity extends Activity {
             @Override public void onClick(View v) { Ui.disclaimer(SettingsActivity.this, store, false); }
         });
         Ui.focusLift(rowDisclaimer, 1.01f);
+    }
+
+    private void updateRetryValue(TextView v) {
+        int secs = store.retrySeconds();
+        v.setText(secs > 0 ? getString(R.string.retry_secs, secs) : getString(R.string.retry_auto));
     }
 
     private void updateExternalApp(TextView value) {

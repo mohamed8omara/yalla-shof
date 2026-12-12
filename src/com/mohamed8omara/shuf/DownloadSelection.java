@@ -107,14 +107,58 @@ final class DownloadSelection {
         return true;
     }
 
-    private static void start(Activity activity, List<Channel> items, int requested, int reason) {
+    /**
+     * Before anything is queued, a link that is a master playlist is asked what it offers, so the
+     * quality is the user's choice instead of "whatever is biggest". One fetch, off the UI thread;
+     * a plain media playlist or a plain file goes straight through.
+     */
+    private static void start(final Activity activity, final List<Channel> items, final int requested, final int reason) {
+        Channel probe = null;
+        for (Channel c : items) if (Downloader.supports(c)) { probe = c; break; }
+        if (probe == null || probe.url == null || !probe.url.startsWith("http")) {
+            startWith(activity, items, requested, reason, null);
+            return;
+        }
+        final String url = probe.url;
+        final Downloader downloader = Downloader.get(activity);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final List<String> labels = downloader.qualityLabels(url);
+                activity.runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (activity.isFinishing() || labels.size() < 2) {
+                            startWith(activity, items, requested, reason, null);
+                            return;
+                        }
+                        final String[] options = new String[labels.size() + 1];
+                        options[0] = activity.getString(R.string.dl_quality_auto);
+                        for (int i = 0; i < labels.size(); i++) options[i + 1] = labels.get(i);
+                        new AlertDialog.Builder(activity)
+                                .setTitle(R.string.dl_quality_title)
+                                .setItems(options, new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int which) {
+                                        startWith(activity, items, requested, reason,
+                                                which == 0 ? null : labels.get(which - 1));
+                                    }
+                                })
+                                .setCancelable(true)
+                                .show();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private static void startWith(Activity activity, List<Channel> items, int requested, int reason, String quality) {
         int n = 0;
         Downloader downloader = Downloader.get(activity);
         for (Channel c : items) {
             if (!Downloader.supports(c)) continue;
             String name = c.downloadName != null && !c.downloadName.trim().isEmpty() ? c.downloadName : c.name;
-            downloader.enqueue(name, c.url, null, c.episode ? activity.getString(R.string.dl_folder_series)
-                    : activity.getString(R.string.dl_folder_movies));
+            Downloader.Job job = downloader.enqueue(name, c.url, null,
+                    c.episode ? activity.getString(R.string.dl_folder_series)
+                              : activity.getString(R.string.dl_folder_movies));
+            job.quality = quality;
             n++;
         }
         if (n == 0) {

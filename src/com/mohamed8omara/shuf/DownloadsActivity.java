@@ -55,6 +55,21 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         head.addView(close);
         root.addView(head);
 
+        // the whole queue in one tap: stop everything, carry on, or tidy the finished rows away
+        LinearLayout bulk = new LinearLayout(this);
+        bulk.setOrientation(LinearLayout.HORIZONTAL);
+        bulk.setPadding(0, dp(6), 0, dp(6));
+        bulk.addView(bulkButton(R.string.dl_pause_all, new View.OnClickListener() {
+            @Override public void onClick(View v) { dl.pauseAll(); refreshResumeRow(); }
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bulk.addView(bulkButton(R.string.dl_resume_all, new View.OnClickListener() {
+            @Override public void onClick(View v) { dl.resumeAll(); refreshResumeRow(); }
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bulk.addView(bulkButton(R.string.dl_clear_done, new View.OnClickListener() {
+            @Override public void onClick(View v) { dl.clearFinished(); refreshResumeRow(); }
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(bulk);
+
         resumeRow = new TextView(this);
         resumeRow.setTextColor(getResources().getColor(R.color.text));
         resumeRow.setBackgroundResource(R.drawable.bg_card);
@@ -169,16 +184,32 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
     }
 
     private String stateText(Downloader.Job j) {
+        String q = j.quality == null ? "" : j.quality + " · ";
         switch (j.state) {
-            case Downloader.RUNNING: return pct(j) + " · " + getString(R.string.dl_running);
-            case Downloader.PAUSED: return pct(j) + " · " + getString(j.pauseRequested ? R.string.dl_paused_user : R.string.dl_waiting);
-            case Downloader.DONE: return getString(R.string.dl_done) + " · " + (j.publishedName == null ? j.file.getName() : j.publishedName)
+            case Downloader.RUNNING: return q + pct(j) + " · " + getString(R.string.dl_running);
+            case Downloader.PAUSED: return q + pct(j) + " · " + getString(j.pauseRequested ? R.string.dl_paused_user : R.string.dl_waiting);
+            case Downloader.QUEUED: return q + getString(R.string.dl_queued);
+            case Downloader.DONE: return q + getString(R.string.dl_done) + " · "
+                    + (j.publishedName == null ? j.file.getName() : j.publishedName)
                     + (j.note == null ? "" : " · " + j.note)
                     + (j.chain == null ? "" : " · " + j.chain);
-            case Downloader.FAILED: return getString(R.string.dl_failed) + " — " + j.error;
-            case Downloader.CANCELED: return getString(R.string.dl_canceled);
-            default: return getString(R.string.dl_queued);
+            case Downloader.FAILED: return q + getString(R.string.dl_failed) + " — " + j.error;
+            case Downloader.CANCELED: return q + getString(R.string.dl_canceled);
+            default: return q + getString(R.string.dl_queued);
         }
+    }
+
+    /** One of the three queue-wide actions, drawn like the small text buttons in the header. */
+    private TextView bulkButton(int text, View.OnClickListener click) {
+        TextView b = new TextView(this);
+        b.setText(text);
+        b.setTextColor(getResources().getColor(R.color.accent));
+        b.setTextSize(13);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(4), dp(9), dp(4), dp(9));
+        b.setBackgroundResource(R.drawable.bg_home_action);
+        b.setOnClickListener(click);
+        return b;
     }
 
     /** « · 12.3 من 45.6 ميجا» while a transfer is running, so the row is not just a percentage. */
@@ -234,6 +265,7 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         if (j.state == Downloader.RUNNING || j.state == Downloader.QUEUED || j.state == Downloader.PAUSED) opts.add(getString(R.string.cancel));
         if (j.state == Downloader.FAILED || j.state == Downloader.CANCELED) opts.add(getString(R.string.retry));
         if (j.state == Downloader.DONE) opts.add(getString(R.string.play));
+        if (j.url != null && !j.url.isEmpty()) opts.add(getString(R.string.dl_copy_link));
         if (SafStore.folder(this) != null) opts.add(getString(R.string.dl_open_folder));
         if (j.state != Downloader.RUNNING && j.state != Downloader.PAUSED) opts.add(getString(R.string.delete));
         new AlertDialog.Builder(this)
@@ -261,6 +293,14 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
                             else {
                                 Ui.toast(DownloadsActivity.this, getString(R.string.dl_file_gone));
                                 startActivity(new android.content.Intent(DownloadsActivity.this, SettingsActivity.class));
+                            }
+                        }
+                        else if (pick.equals(getString(R.string.dl_copy_link))) {
+                            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                                    getSystemService(CLIPBOARD_SERVICE);
+                            if (cm != null) {
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("link", j.url));
+                                Ui.toast(DownloadsActivity.this, getString(R.string.dl_copied));
                             }
                         }
                         else if (pick.equals(getString(R.string.dl_open_folder))) {

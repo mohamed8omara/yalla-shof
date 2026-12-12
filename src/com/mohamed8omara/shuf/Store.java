@@ -227,6 +227,11 @@ public class Store {
 
     public void setExternalPackage(String pkg) { prefs.edit().putString(K_EXT_PKG, pkg == null ? "" : pkg).apply(); }
 
+    /** Seconds to wait before retrying a temporary failure; 0 means the built-in growing wait. */
+    public int retrySeconds() { return prefs.getInt("retry_seconds", 0); }
+
+    public void setRetrySeconds(int v) { prefs.edit().putInt("retry_seconds", v).apply(); }
+
     public void setLastSource(String id) { prefs.edit().putString(K_LAST_SOURCE, id).apply(); }
 
     private static String progressPrefix(String id) { return "resume:" + id + "|"; }
