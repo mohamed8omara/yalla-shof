@@ -188,15 +188,23 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         switch (j.state) {
             case Downloader.RUNNING: return q + pct(j) + " · " + getString(R.string.dl_running);
             case Downloader.PAUSED: return q + pct(j) + " · " + getString(j.pauseRequested ? R.string.dl_paused_user : R.string.dl_waiting);
-            case Downloader.QUEUED: return q + getString(R.string.dl_queued);
+            case Downloader.QUEUED: return q + getString(R.string.dl_queued)
+                    + (j.blocked == null ? "" : " · " + j.blocked);
             case Downloader.DONE: return q + getString(R.string.dl_done) + " · "
                     + (j.publishedName == null ? j.file.getName() : j.publishedName)
                     + (j.note == null ? "" : " · " + j.note)
-                    + (j.chain == null ? "" : " · " + j.chain);
+                    + (j.chain == null ? "" : " · " + lastHop(j.chain));
             case Downloader.FAILED: return q + getString(R.string.dl_failed) + " — " + j.error;
             case Downloader.CANCELED: return q + getString(R.string.dl_canceled);
             default: return q + getString(R.string.dl_queued);
         }
+    }
+
+    /** Only the last step of a redirect chain belongs in the row; the whole chain is in the log. */
+    private static String lastHop(String chain) {
+        int cut = chain.lastIndexOf("\u2192 ");
+        String last = cut >= 0 ? chain.substring(cut + 2) : chain;
+        return last.length() <= 90 ? last : last.substring(0, 60) + "\u2026" + last.substring(last.length() - 24);
     }
 
     /** One of the three queue-wide actions, drawn like the small text buttons in the header. */
@@ -259,10 +267,15 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
 
     private void actions(final Downloader.Job j) {
         final List<String> opts = new ArrayList<>();
+        if (j.state == Downloader.QUEUED) {
+            opts.add(getString(R.string.dl_start_now));
+            opts.add(getString(R.string.dl_pause));
+        }
         if (j.state == Downloader.RUNNING) opts.add(getString(R.string.dl_pause));
         if (j.state == Downloader.PAUSED) opts.add(getString(R.string.dl_resume));
         if (j.state == Downloader.RUNNING || j.state == Downloader.PAUSED) opts.add(getString(R.string.dl_preview));
-        if (j.state == Downloader.RUNNING || j.state == Downloader.QUEUED || j.state == Downloader.PAUSED) opts.add(getString(R.string.cancel));
+        if (j.state == Downloader.RUNNING || j.state == Downloader.QUEUED || j.state == Downloader.PAUSED)
+            opts.add(getString(R.string.cancel));
         if (j.state == Downloader.FAILED || j.state == Downloader.CANCELED) opts.add(getString(R.string.retry));
         if (j.state == Downloader.DONE) opts.add(getString(R.string.play));
         if (j.url != null && !j.url.isEmpty()) opts.add(getString(R.string.dl_copy_link));
@@ -273,7 +286,8 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
                 .setItems(opts.toArray(new String[0]), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         String pick = opts.get(which);
-                        if (pick.equals(getString(R.string.dl_pause))) dl.pause(j.id);
+                        if (pick.equals(getString(R.string.dl_start_now))) dl.startNow(j.id);
+                        else if (pick.equals(getString(R.string.dl_pause))) dl.pause(j.id);
                         else if (pick.equals(getString(R.string.dl_resume))) dl.resume(j.id);
                         else if (pick.equals(getString(R.string.dl_preview))) {
                             java.io.File part = partOf(j);

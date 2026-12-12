@@ -262,4 +262,7 @@
     <string name="retry_secs">%1$d ثانية</string>
     <string name="dl_copy_link">نسخ الرابط</string>
     <string name="dl_copied">الرابط اتنسخ</string>
+    <string name="dl_start_now">ابدأ الآن</string>
+    <string name="dl_blocked_player">مستني المشغل يقفل — التحميل هيبدأ بعد ما تقفل الفيديو</string>
+    <string name="dl_blocked_other">مستني التحميل اللي شغّال يخلص</string>
 </resources>

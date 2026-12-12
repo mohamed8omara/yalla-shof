@@ -100,6 +100,8 @@ public final class Downloader {
         public String referer;
         /** The quality the user chose from the master playlist, or null for the best one. */
         public String quality;
+        /** Why a queued job has not started yet, in the user's words. */
+        public volatile String blocked;
         /** True when the link is a playlist, so done/total are segments, not bytes. */
         public boolean hls;
         /** Bytes written so far (for both kinds of job) and the measured speed. */
@@ -123,12 +125,20 @@ public final class Downloader {
     private volatile boolean running;
 
     /** Set while the player is on screen: downloads wait instead of taking a second connection. */
-    private static final java.util.Set<Object> players = new java.util.HashSet<>();
+    private static final java.util.Map<Object, Long> players = new java.util.HashMap<>();
     private static boolean transfer;
-    public static synchronized void claimPlayback(Object owner) { players.add(owner); }
+    public static synchronized void claimPlayback(Object owner) { players.put(owner, System.currentTimeMillis()); }
     public static synchronized void releasePlayback(Object owner) { players.remove(owner); }
     public static synchronized boolean readyForPlayback() { return !transfer; }
-    private static synchronized boolean watching() { return !players.isEmpty(); }
+    /**
+     * A player is on screen, so a download waits for it. A claim that is older than an hour is
+     * treated as stale: a player that died without telling us must not freeze the queue for ever.
+     */
+    private static synchronized boolean watching() {
+        long now = System.currentTimeMillis();
+        players.entrySet().removeIf(e -> now - e.getValue() > 60L * 60L * 1000L);
+        return !players.isEmpty();
+    }
     private static synchronized boolean beginTransfer() {
         if (watching()) return false;
         transfer = true;
@@ -243,12 +253,17 @@ public final class Downloader {
             j.publishedName = Json.str(m, "published");
             j.publishedUri = Json.str(m, "publishedUri");
             int state = (int) Json.num(m, "state", QUEUED);
-            if (state == RUNNING || state == QUEUED || state == PAUSED) state = QUEUED;
+            // RUNNING was cut off by the app going away: it continues. PAUSED is the user's
+            // own decision and stays paused until they say otherwise.
+            if (state == RUNNING || state == QUEUED) state = QUEUED;
             j.state = state;
             jobs.add(j);
         }
         cleanOrphans();
         notifyChanged();
+        for (Job j : jobs) {
+            if (j.state == QUEUED) { startWorker(); break; }
+        }
     }
 
     /** Part files left behind by a job that is no longer in the queue are deleted. */
@@ -419,7 +434,8 @@ public final class Downloader {
     /** Every running or queued job stops where it is and keeps its part file. */
     public void pauseAll() {
         for (Job j : jobs) {
-            if (j.state == RUNNING || j.state == QUEUED) { j.pauseRequested = true; j.retryAt = 0; }
+            if (j.state == RUNNING) { j.pauseRequested = true; j.retryAt = 0; }
+            else if (j.state == QUEUED) { j.pauseRequested = false; j.retryAt = 0; j.state = PAUSED; }
         }
         save();
         notifyChanged();
@@ -432,6 +448,22 @@ public final class Downloader {
             if (j.state == PAUSED) j.pauseRequested = false;
             else if (j.state == FAILED || j.state == CANCELED) { j.attempts = 0; j.error = null; }
             if (j.state != DONE) j.state = QUEUED;
+        }
+        save();
+        notifyChanged();
+        startWorker();
+    }
+
+    /** Start this job now: drop any wait, take the queue slot when it is free. */
+    public void startNow(String id) {
+        for (Job j : jobs) {
+            if (!j.id.equals(id)) continue;
+            j.pauseRequested = false;
+            j.cancelRequested = false;
+            j.retryAt = 0;
+            j.attempts = 0;
+            j.error = null;
+            j.state = QUEUED;
         }
         save();
         notifyChanged();
@@ -503,9 +535,18 @@ public final class Downloader {
 
     private boolean runJob(Job j) {
         while (!j.cancelRequested && !j.pauseRequested && !beginTransfer()) {
-            if (j.state != PAUSED) { j.state = PAUSED; notifyChanged(); }
-            try { Thread.sleep(150); } catch (InterruptedException ignored) { }
+            // the queue is one transfer at a time: say what it is waiting for instead of
+            // sitting on a silent «في الطابور»
+            if (watching()) {
+                j.blocked = ctx.getString(R.string.dl_blocked_player);
+            } else {
+                j.blocked = null;
+            }
+            if (j.state != QUEUED) { j.state = QUEUED; }
+            notifyChanged();
+            try { Thread.sleep(700); } catch (InterruptedException ignored) { }
         }
+        j.blocked = null;
         if (j.pauseRequested) { endTransfer(); j.state = PAUSED; notifyChanged(); return false; }
         if (j.cancelRequested) { endTransfer(); j.state = CANCELED; notifyChanged(); return false; }
         j.state = RUNNING;
