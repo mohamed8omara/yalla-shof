@@ -238,6 +238,11 @@ public class Store {
         } catch (java.security.NoSuchAlgorithmException e) { throw new AssertionError(e); }
     }
 
+    /** The key of the item watched most recently, or null. */
+    public String lastWatchKey(String id) {
+        return id == null ? null : prefs.getString("last_watch:" + id, null);
+    }
+
     public long watchingPosition(String id, String key) {
         if (id == null || key == null) return 0;
         return prefs.getLong(progressPrefix(id) + stableMediaKey(key), 0);
@@ -245,6 +250,7 @@ public class Store {
 
     public void saveWatching(String id, String key, String url, String title, String image, boolean episode, long position) {
         if (id == null || key == null || url == null) return;
+        if (position > 0) prefs.edit().putString("last_watch:" + id, key).apply();
         String k = progressPrefix(id) + stableMediaKey(key);
         SharedPreferences.Editor e = prefs.edit();
         if (position <= 0) e.remove(k).remove("meta:" + k);

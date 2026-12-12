@@ -142,6 +142,11 @@ public class SettingsActivity extends Activity {
         Ui.focusLift(rowExtApp, 1.01f);
 
         View rowSources = findViewById(R.id.row_sources);
+        if (rowSources.getParent() instanceof android.view.ViewGroup) {
+            android.view.ViewGroup parent = (android.view.ViewGroup) rowSources.getParent();
+            parent.removeView(rowSources);
+            parent.addView(rowSources, Math.min(1, parent.getChildCount()));   // right under the top bar
+        }
         rowSources.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(SettingsActivity.this, SourcesActivity.class));

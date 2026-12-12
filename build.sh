@@ -19,6 +19,8 @@ ENGINE=${ENGINE:-vlc}
 jars=()
 for j in libs/*.jar; do
   if [ "$ENGINE" = "exo" ] && [ "$(basename "$j")" = "libvlc.jar" ]; then continue; fi
+  # ffmpeg ships arm64 only: no jar where its libraries are not packaged
+  if [ "$(basename "$j")" = "ffmpegkit.jar" ] && { [ "$ENGINE" = "exo" ] || [ "$ABIS" = "armeabi-v7a" ]; }; then continue; fi
   jars+=("$j")
 done
 if [ "${#jars[@]}" -eq 0 ]; then

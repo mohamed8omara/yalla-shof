@@ -25,3 +25,17 @@ Apache License 2.0.
 ## TMDB
 
 "This product uses the TMDB API but is not endorsed or certified by TMDB."
+
+## ffmpeg (through ffmpeg-kit-min 8.1.9)
+
+The arm64 build can remux a finished transport stream to MP4 with ffmpeg, using the
+`dev.ffmpegkit-maintained:ffmpeg-kit-min:8.1.9` Android library (an AAR that packages
+ffmpeg built with `--enable-lgpl`). ffmpeg is licensed under the LGPL version 3; the
+library is used as a separate component, unmodified, and only through its public API.
+No ffmpeg source is included in this repository.
+
+- ffmpeg: https://ffmpeg.org/ — LGPL v3 — source for the exact build: https://github.com/ffmpegkit-maintained/ffmpeg
+- ffmpeg-kit packaging: https://github.com/ffmpegkit-maintained/ffmpeg-kit — LGPL v3
+- The library ships arm64-v8a and x86_64 only, so the armeabi-v7a APK does not include it.
+
+"This product uses the TMDB API but is not endorsed or certified by TMDB."

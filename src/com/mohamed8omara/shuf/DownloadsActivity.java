@@ -22,6 +22,8 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
     private ListView list;
     private Adapter adapter;
     private TextView empty;
+    private TextView resumeRow;
+    private Downloader.Job resumeTarget;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -52,6 +54,21 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         });
         head.addView(close);
         root.addView(head);
+
+        resumeRow = new TextView(this);
+        resumeRow.setTextColor(getResources().getColor(R.color.text));
+        resumeRow.setBackgroundResource(R.drawable.bg_card);
+        resumeRow.setTextSize(14);
+        resumeRow.setPadding(dp(12), dp(12), dp(12), dp(12));
+        resumeRow.setVisibility(View.GONE);
+        resumeRow.setOnClickListener(v -> {
+            Downloader.Job j = resumeTarget;
+            if (j == null) return;
+            if (j.state == Downloader.PAUSED) dl.resume(j.id);
+            else if (j.state == Downloader.FAILED || j.state == Downloader.CANCELED) dl.retry(j.id);
+            refreshResumeRow();
+        });
+        root.addView(resumeRow);
 
         empty = new TextView(this);
         empty.setText(R.string.downloads_empty);
@@ -110,7 +127,7 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
             row.addView(name);
 
             TextView st = new TextView(DownloadsActivity.this);
-            st.setText(stateText(j));
+            st.setText(stateText(j) + sizeText(j));
             st.setTextColor(getResources().getColor(j.state == Downloader.FAILED ? R.color.accent : R.color.text_dim));
             st.setTextSize(12);
             st.setPadding(0, dp(4), 0, 0);
@@ -131,15 +148,64 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         }
     }
 
+    /** The job worth continuing: a paused one, or the last one that failed. */
+    private void refreshResumeRow() {
+        if (resumeRow == null) return;
+        resumeTarget = null;
+        for (Downloader.Job j : dl.jobs()) {
+            if (j.state == Downloader.PAUSED) { resumeTarget = j; break; }
+        }
+        if (resumeTarget == null) {
+            for (Downloader.Job j : dl.jobs()) {
+                if (j.state == Downloader.FAILED || j.state == Downloader.CANCELED) resumeTarget = j;
+            }
+        }
+        if (resumeTarget == null) { resumeRow.setVisibility(View.GONE); return; }
+        String where = resumeTarget.total > 0
+                ? (resumeTarget.done * 100 / resumeTarget.total) + "%" : resumeTarget.done / 1024 + " KB";
+        resumeRow.setText(getString(resumeTarget.state == Downloader.PAUSED
+                ? R.string.dl_continue_here : R.string.dl_retry_here, resumeTarget.name, where));
+        resumeRow.setVisibility(View.VISIBLE);
+    }
+
     private String stateText(Downloader.Job j) {
         switch (j.state) {
             case Downloader.RUNNING: return pct(j) + " · " + getString(R.string.dl_running);
-            case Downloader.PAUSED: return pct(j) + " · " + getString(R.string.dl_waiting);
-            case Downloader.DONE: return getString(R.string.dl_done) + " · " + j.file.getName();
+            case Downloader.PAUSED: return pct(j) + " · " + getString(j.pauseRequested ? R.string.dl_paused_user : R.string.dl_waiting);
+            case Downloader.DONE: return getString(R.string.dl_done) + " · " + (j.publishedName == null ? j.file.getName() : j.publishedName)
+                    + (j.note == null ? "" : " · " + j.note)
+                    + (j.chain == null ? "" : " · " + j.chain);
             case Downloader.FAILED: return getString(R.string.dl_failed) + " — " + j.error;
             case Downloader.CANCELED: return getString(R.string.dl_canceled);
             default: return getString(R.string.dl_queued);
         }
+    }
+
+    /** « · 12.3 من 45.6 ميجا» while a transfer is running, so the row is not just a percentage. */
+    private String sizeText(Downloader.Job j) {
+        if (j.state != Downloader.RUNNING && j.state != Downloader.PAUSED) return "";
+        StringBuilder out = new StringBuilder();
+        if (j.hls && j.total > 0) out.append(" · ").append(getString(R.string.dl_segments, j.done, j.total));
+        if (!j.hls && j.total > 0) out.append(" · ").append(mb(j.bytes)).append(" ").append(getString(R.string.dl_of)).append(" ").append(mb(j.total));
+        else if (!j.hls && j.bytes > 0) out.append(" · ").append(mb(j.bytes));
+        if (j.speedBps > 0 && j.state == Downloader.RUNNING) {
+            out.append(" · ").append(mb(j.speedBps)).append("/").append(getString(R.string.sec));
+            if (!j.hls && j.total > j.bytes) {
+                long left = (j.total - j.bytes) / j.speedBps;
+                out.append(" · ").append(getString(R.string.dl_left, clock(left)));
+            }
+        }
+        return out.toString();
+    }
+
+    private String clock(long seconds) {
+        long s = Math.max(0, seconds);
+        if (s >= 3600) return String.format(java.util.Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
+        return String.format(java.util.Locale.ROOT, "%d:%02d", s / 60, s % 60);
+    }
+
+    private String mb(long bytes) {
+        return String.format(java.util.Locale.ROOT, "%.1f", bytes / (1024.0 * 1024.0)) + " " + getString(R.string.mb);
     }
 
     private String pct(Downloader.Job j) {
@@ -147,25 +213,65 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         return (j.done * 100 / j.total) + "%";
     }
 
+    /** The part file the transfer is writing, which is also what the preview plays. */
+    private java.io.File partOf(Downloader.Job j) {
+        return new java.io.File(j.file.getAbsolutePath() + ".part");
+    }
+
+    private void playUri(String uri, String name) {
+        android.content.Intent i = new android.content.Intent(this, PlayerActivity.class);
+        i.putExtra("url", uri);
+        i.putExtra("name", name);
+        i.putExtra("vod", true);
+        startActivity(i);
+    }
+
     private void actions(final Downloader.Job j) {
         final List<String> opts = new ArrayList<>();
+        if (j.state == Downloader.RUNNING) opts.add(getString(R.string.dl_pause));
+        if (j.state == Downloader.PAUSED) opts.add(getString(R.string.dl_resume));
+        if (j.state == Downloader.RUNNING || j.state == Downloader.PAUSED) opts.add(getString(R.string.dl_preview));
         if (j.state == Downloader.RUNNING || j.state == Downloader.QUEUED || j.state == Downloader.PAUSED) opts.add(getString(R.string.cancel));
         if (j.state == Downloader.FAILED || j.state == Downloader.CANCELED) opts.add(getString(R.string.retry));
-        if (j.state == Downloader.DONE && j.file.isFile()) opts.add(getString(R.string.play));
+        if (j.state == Downloader.DONE) opts.add(getString(R.string.play));
+        if (SafStore.folder(this) != null) opts.add(getString(R.string.dl_open_folder));
         if (j.state != Downloader.RUNNING && j.state != Downloader.PAUSED) opts.add(getString(R.string.delete));
         new AlertDialog.Builder(this)
                 .setTitle(j.name)
                 .setItems(opts.toArray(new String[0]), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         String pick = opts.get(which);
-                        if (pick.equals(getString(R.string.cancel))) dl.cancel(j.id);
+                        if (pick.equals(getString(R.string.dl_pause))) dl.pause(j.id);
+                        else if (pick.equals(getString(R.string.dl_resume))) dl.resume(j.id);
+                        else if (pick.equals(getString(R.string.dl_preview))) {
+                            java.io.File part = partOf(j);
+                            if (part.isFile() && part.length() > 0)
+                                playUri(android.net.Uri.fromFile(part).toString(), j.name);
+                            else Ui.toast(DownloadsActivity.this, getString(R.string.dl_preview_none));
+                        }
+                        else if (pick.equals(getString(R.string.cancel))) dl.cancel(j.id);
                         else if (pick.equals(getString(R.string.retry))) dl.retry(j.id);
                         else if (pick.equals(getString(R.string.play))) {
-                            android.content.Intent i = new android.content.Intent(DownloadsActivity.this, PlayerActivity.class);
-                            i.putExtra("url", android.net.Uri.fromFile(j.file).toString());
-                            i.putExtra("name", j.name);
-                            i.putExtra("vod", true);
-                            startActivity(i);
+                            // the finished file lives in the folder the user picked: look it up
+                            // there first, because the uri saved at publish time dies with the grant
+                            android.net.Uri inFolder = SafStore.find(DownloadsActivity.this, j.publishedName);
+                            if (inFolder != null) playUri(inFolder.toString(), j.name);
+                            else if (j.publishedUri != null) playUri(j.publishedUri, j.name);
+                            else if (j.file.isFile()) playUri(android.net.Uri.fromFile(j.file).toString(), j.name);
+                            else {
+                                Ui.toast(DownloadsActivity.this, getString(R.string.dl_file_gone));
+                                startActivity(new android.content.Intent(DownloadsActivity.this, SettingsActivity.class));
+                            }
+                        }
+                        else if (pick.equals(getString(R.string.dl_open_folder))) {
+                            android.net.Uri folder = SafStore.folder(DownloadsActivity.this);
+                            try {
+                                android.content.Intent open = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+                                open.setDataAndType(folder, "vnd.android.document/directory");
+                                startActivity(open);
+                            } catch (Exception e) {
+                                Ui.toast(DownloadsActivity.this, getString(R.string.dl_folder_missing));
+                            }
                         } else dl.remove(j.id);
                     }
                 })

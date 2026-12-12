@@ -110,7 +110,13 @@ final class DownloadSelection {
     private static void start(Activity activity, List<Channel> items, int requested, int reason) {
         int n = 0;
         Downloader downloader = Downloader.get(activity);
-        for (Channel c : items) if (Downloader.supports(c)) { downloader.enqueue(c.name, c.url); n++; }
+        for (Channel c : items) {
+            if (!Downloader.supports(c)) continue;
+            String name = c.downloadName != null && !c.downloadName.trim().isEmpty() ? c.downloadName : c.name;
+            downloader.enqueue(name, c.url, null, c.episode ? activity.getString(R.string.dl_folder_series)
+                    : activity.getString(R.string.dl_folder_movies));
+            n++;
+        }
         if (n == 0) {
             explain(activity, reason == Downloader.OK ? Downloader.NO_FILE : reason);
             return;

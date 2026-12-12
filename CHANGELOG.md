@@ -2,7 +2,66 @@
 
 كل التغييرات المهمة في يلا نشوف بتتسجل هنا. الصيغة مبنية على [Keep a Changelog](https://keepachangelog.com/)، والترقيم على [SemVer](https://semver.org/).
 
-## [0.0.11] - 2026-12-11 (test build)
+## الترقيم
+
+العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
+
+## [0.1.5] - 2026-12-12 (test build)
+
+### Added
+- **A finished playlist download is rewritten as MP4 without re-encoding.** The joined transport stream is copied track by track into an MP4 with the phone's own muxer, so the file opens in any player and gallery; if the streams cannot live in an MP4 the `.ts` is kept instead of losing the file.
+- **Speed and time left in the row and in the notification**: megabytes per second, the size so far, and how long is left, plus pause / resume / cancel buttons on the notification itself so a download can be controlled without opening the app.
+- **Files are named and filed like a download manager**: an episode is saved as «<المسلسل> S01E02 — <عنوان الحلقة>.mp4» inside a `مسلسلات` subfolder of the chosen folder, a film inside `أفلام`. The subfolder is created once and reused.
+
+### Changed
+- The playlist row shows the segment count instead of a byte size, because a playlist has no total size before it is fetched.
+
+### Sizes
+- libVLC build: arm64-v8a 24.6 MB · armeabi-v7a 21.9 MB
+- Light build: 2.9 MB
+
+## [0.1.4] - 2026-12-11 (test build)
+
+### Added
+- **The download queue is saved and comes back after the app is closed.** A transfer that was running or paused is restored in the queue at startup and carries on from the bytes it already has, instead of vanishing with the process. Part files left behind by jobs that are no longer in the queue are deleted at startup.
+
+- **Free space is checked before a transfer starts**, and the message says how many megabytes are missing instead of failing halfway.
+- **A network or panel that is not answering is not treated as a failure.** The job waits and retries with a growing gap (5s, 10s, 20s, 40s, 80s, 120s) and shows «مستني الشبكة…»; only a file the server refuses, or a decision of our own, ends a job as failed.
+- **The finished size is verified**: the bytes received, the total the server announced and the size on disk must agree, otherwise the job is marked «ناقص» instead of done.
+- **Cards show the transfer state** (في الطابور / بيتحمّل % / متوقف / متحمل / فشل) on movie and series cards and on episode rows, and the top bar shows how many transfers are running.
+
+- **Download and favourite buttons sit on the row**: every episode row has a download button and a star, and every movie poster has a download button. Both use the same favourites store as the rest of the app, so the star is the same favourite the app already knows.
+- **«تحميل كل الحلقات» above the season**: asks first (how many episodes, how many will actually be added, that the size is not known before downloading), skips what is already downloaded or queued, and then the queue runs them one after another without blocking the app.
+- **«كمّل من مكانك» on the home screen**: the last movie or episode that was left halfway, with its poster, its name and the second it stopped at; one tap opens the player and continues from there. It is the shortcut to the resume that already exists since 0.0.8, and it does not appear at all when there is nothing to continue. The position comes from the stored watch progress; the app does not store a duration, so the row shows the stopping time rather than a percentage.
+- **A second «كمّل من مكانك» row on the downloads screen** that resumes a paused transfer (or retries the last failed one) with one tap.
+
+### Fixed
+- Asking for the same link again after it had finished used to return the old finished job, so a download could not be repeated without deleting it first; only an active job now blocks a new one.
+- Deleting a job also removes its resume index file, not just the part file.
+
+## [0.0.12] - 2026-12-11 (test build)
+
+### Added
+- **The app opens on the source you were last in**, not on the source list. The last source is remembered between launches; a source that was deleted or cannot be decrypted is skipped. The list is still one back press away.
+- **A downloads card on the home screen**, with how many transfers are running, so the queue is not hidden inside Settings.
+- **Pause and resume from the download list.** The transfer stops where it is and carries on from the same byte (or the same segment for a playlist) instead of starting over.
+- **Preview while downloading**: plays the part file that has already arrived, so the file can be watched before it finishes.
+
+### Fixed
+- Playing a finished download now uses the file in the folder the user picked (its `content://` address) instead of the app's temporary copy, which was deleted after saving, so the play action was always missing.
+- A paused download says «موقوف مؤقتًا» instead of the message meant for playback pauses.
+- **A source that stopped working says so**: one quick call to the panel on the home screen, and a panel that is unreachable (or an inactive subscription) shows «المصدر مش راضي يفتح» with the reason and two buttons, «إعادة المحاولة» and «تغيير المصدر», instead of opening into empty lists.
+
+### Changed
+- «تغيير المصدر» now opens the source list on purpose, so the last source is not opened again for the user.
+
+### Sizes
+- libVLC build: arm64-v8a 24.5 MB · armeabi-v7a 21.8 MB
+- Light build: 2.9 MB
+
+**Verified on the emulator (Android 7.1, API 24):** the app cold-starts straight into the last source; the downloads card is on the home screen; a running download shows its percentage; pause holds the file at exactly the segments that arrived (1,404,548 bytes = five segments) and the row reads «موقوف مؤقتًا»; the preview opens that part file and the player starts decoding it; a stopped panel shows the new dialog with both buttons. **Not verified:** playback to the end (the emulator's software AAC decoder fails to initialise, so audio cannot start there), resume-to-completion in one run, the progress notification on Android 13+, and everything on محمد's phone.
+
+
 
 ### Fixed
 - **Episodes and movies are never refused as "live" any more.** The download guard asked whether the link ended in `.m3u8`, `.ts` or `.m2ts` and treated those as live streams, so a series episode the panel serves as HLS was refused with the live-stream message. The guard now asks only what the item is: a live channel (nothing to save), a series folder (its episodes are downloaded from its page), or an on-demand item (always downloadable). The URL's container no longer decides anything.
@@ -193,3 +252,9 @@
 - First release. Series detail pages, subtitle/audio/speed selection, mini player and brightness/volume gestures are planned for 0.0.2.
 - Source credentials are stored encrypted on device with an Android Keystore key.
 - Player: Media3 / ExoPlayer 1.4.1 (Apache-2.0).
+
+## [0.1.7] - 2026-12-12 (test build)
+
+- تاب المفضلة بقى بيرسم كل عنصر حسب نوعه: الفيلم والمسلسل بيطلعوا بصورتهم في شبكة البوسترات، ومفيش شارة «مباشر» ولا مستطيل معاينة إلا للقناة. قبل كده كان بيرسم كل حاجة كأنها قناة.
+- تاب المفضلة مش بيعرض تصنيفات الأفلام، عشان ما يخفيش المسلسلات المحفوظة.
+

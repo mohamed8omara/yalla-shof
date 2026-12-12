@@ -122,3 +122,5 @@ The project builds directly with the SDK tools (`aapt2`, `javac`, `d8`, `apksign
 ### Licence
 
 MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Mohamed Omara.
+
+> Versioning: decimal counting — 0.1.4, 0.1.5 … 0.1.9, then 0.2.0; 0.9 becomes 1.0. There is no 0.10 in any position.

@@ -375,6 +375,7 @@ public class DetailActivity extends Activity {
         episodeActions.setVisibility(View.GONE);
         List<Channel> list = panelSeasons.get(key);
         if (list == null) return;
+        episodes.addView(bulkRow(key, list));
         for (final Channel e : list) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -398,7 +399,21 @@ public class DetailActivity extends Activity {
             TextView nm = new TextView(this);
             String display = e.name;
             if (key.matches("[0-9]{1,3}") && e.num > 0) display += "  " + String.format(java.util.Locale.ROOT,"S%02dE%02d", Integer.parseInt(key), e.num);
-            nm.setText(display);
+            if (key.matches("[0-9]{1,3}")) {
+                String seriesName = name == null ? "" : name;
+                e.downloadName = (seriesName.isEmpty() ? "" : seriesName + " ")
+                        + String.format(java.util.Locale.ROOT, "S%02dE%02d", Integer.parseInt(key), Math.max(1, e.num))
+                        + (e.name == null || e.name.isEmpty() ? "" : " — " + e.name);
+            }
+            String badge = Downloader.badge(this, e.url);
+            if (badge == null) {
+                nm.setText(display);
+            } else {
+                android.text.SpannableString sp = new android.text.SpannableString(display + "  ·  " + badge);
+                sp.setSpan(new android.text.style.ForegroundColorSpan(getColor(R.color.accent)),
+                        display.length(), sp.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                nm.setText(sp);
+            }
             nm.setTextColor(getColor(R.color.text));
             nm.setTextSize(14);
             labels.addView(nm);
@@ -425,11 +440,76 @@ public class DetailActivity extends Activity {
                     startActivity(p);
                 }
             });
+            row.addView(rowActions(e), new LinearLayout.LayoutParams(-2, -2));
             episodeRows.put(e, row);
             row.setOnLongClickListener(v -> { toggleEpisode(e); return true; });
             row.setFocusable(true);
             episodes.addView(row);
         }
+    }
+
+    /** «تحميل كل حلقات الموسم» — asks first, then queues what is not already there. */
+    private View bulkRow(final String season, final List<Channel> list) {
+        final TextView b = new TextView(this);
+        b.setText(getString(R.string.dl_all_episodes, list.size()));
+        b.setTextColor(getColor(R.color.text));
+        b.setBackgroundResource(R.drawable.sel_chip);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(12), dp(10), dp(12), dp(10));
+        b.setFocusable(true);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                int pending = 0;
+                for (Channel e : list) if (Downloader.jobFor(DetailActivity.this, e.url) == null) pending++;
+                new android.app.AlertDialog.Builder(DetailActivity.this)
+                        .setTitle(R.string.dl_all_title)
+                        .setMessage(getString(R.string.dl_all_body, list.size(), pending))
+                        .setPositiveButton(R.string.yes, new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int w) {
+                                List<Channel> queue = new ArrayList<>();
+                                for (Channel e : list) if (Downloader.jobFor(DetailActivity.this, e.url) == null) queue.add(e);
+                                DownloadSelection.enqueue(DetailActivity.this, queue);
+                            }
+                        })
+                        .setNegativeButton(R.string.no, null)
+                        .show();
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(8);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    /** Download and favourite buttons that sit on the row itself, not behind a long press. */
+    private LinearLayout rowActions(final Channel e) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView dl = new ImageView(this);
+        dl.setImageResource(R.drawable.ic_download);
+        dl.setContentDescription(getString(R.string.download));
+        dl.setPadding(dp(6), dp(6), dp(6), dp(6));
+        dl.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                DownloadSelection.enqueue(DetailActivity.this, java.util.Collections.singletonList(e));
+            }
+        });
+        ImageView star = new ImageView(this);
+        star.setPadding(dp(6), dp(6), dp(6), dp(6));
+        star.setImageResource(store.isFavorite(sourceId, e.key()) ? R.drawable.ic_heart : R.drawable.ic_heart_outline);
+        star.setContentDescription(getString(store.isFavorite(sourceId, e.key()) ? R.string.fav_remove : R.string.fav_add));
+        star.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!store.isFavorite(sourceId, e.key())) store.addEpisodeFavorites(sourceId, java.util.Collections.singletonList(e));
+                else store.toggleFavorite(sourceId, e.key());
+                ((ImageView) v).setImageResource(store.isFavorite(sourceId, e.key()) ? R.drawable.ic_heart : R.drawable.ic_heart_outline);
+            }
+        });
+        box.addView(dl, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        box.addView(star, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        return box;
     }
 
     private void episodeAction(int label, View.OnClickListener action) {

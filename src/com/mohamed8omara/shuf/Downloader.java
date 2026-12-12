@@ -17,6 +17,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -26,6 +27,46 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Progress is resumed with an HTTP Range request instead of starting over.
  */
 public final class Downloader {
+
+    static {
+        // panels hand out a session cookie on the first hop and check it on the next one:
+        // let the platform keep that jar for us instead of losing it between requests
+        try {
+            java.net.CookieManager jar = new java.net.CookieManager();
+            jar.setCookiePolicy(java.net.CookiePolicy.ACCEPT_ALL);
+            java.net.CookieHandler.setDefault(jar);
+        } catch (Throwable ignored) { }
+    }
+
+    static {
+        // panels hand out a session cookie on the first hop and check it on the next one:
+        // let the platform keep that jar for us instead of losing it between requests
+        try {
+            java.net.CookieManager jar = new java.net.CookieManager();
+            jar.setCookiePolicy(java.net.CookiePolicy.ACCEPT_ALL);
+            java.net.CookieHandler.setDefault(jar);
+        } catch (Throwable ignored) { }
+    }
+
+    static {
+        // panels hand out a session cookie on the first hop and check it on the next one:
+        // let the platform keep that jar for us instead of losing it between requests
+        try {
+            java.net.CookieManager jar = new java.net.CookieManager();
+            jar.setCookiePolicy(java.net.CookiePolicy.ACCEPT_ALL);
+            java.net.CookieHandler.setDefault(jar);
+        } catch (Throwable ignored) { }
+    }
+
+    static {
+        // panels hand out a session cookie on the first hop and check it on the next one:
+        // let the platform keep that jar for us instead of losing it between requests
+        try {
+            java.net.CookieManager jar = new java.net.CookieManager();
+            jar.setCookiePolicy(java.net.CookiePolicy.ACCEPT_ALL);
+            java.net.CookieHandler.setDefault(jar);
+        } catch (Throwable ignored) { }
+    }
 
     /** Same user agent the player sends, so the panel sees one kind of client. */
     public static final String UA = "ExoPlayerLib/1.4.1";
@@ -42,8 +83,31 @@ public final class Downloader {
         public String error;
         public File file;
         public volatile boolean cancelRequested;
+        /** Set by the user, not by playback: the job stops where it is and resumes from there. */
+        public volatile boolean pauseRequested;
+        /** Failed attempts so far, for the growing wait between retries. */
+        public volatile int attempts;
+        /** Do not start before this wall-clock time (transient failure backoff). */
+        public volatile long retryAt;
         public String mime;
+        /** Subfolder inside the chosen folder (films, series). */
+        public String folder;
+        /** Something the user should know about the finished file (why it stayed .ts). */
+        public String note;
+        /** The hops the link went through before the real media was reached. */
+        public String chain;
+        public String cookieHdr;
+        public String referer;
+        /** True when the link is a playlist, so done/total are segments, not bytes. */
+        public boolean hls;
+        /** Bytes written so far (for both kinds of job) and the measured speed. */
+        public volatile long bytes;
+        public volatile long speedBps;
+        long lastSampleAt;
+        long lastSampleBytes;
         public String publishedName;
+        /** Where the finished file ended up in the user's folder, so it can be played from here. */
+        public String publishedUri;
     }
 
     public interface Listener { void onChanged(); }
@@ -104,7 +168,108 @@ public final class Downloader {
         return path != null && path.toLowerCase(java.util.Locale.ROOT).endsWith(".m3u8");
     }
 
-    private Downloader(Context c) { ctx = c.getApplicationContext(); }
+    // ---- the queue survives the app being closed --------------------------
+    //
+    // Jobs live in memory while the app runs, so they are written to the app's own
+    // preferences on every state change and read back at startup: a download that was
+    // running or paused when the app was closed comes back in the queue and carries on
+    // from the bytes it already has.
+
+    private static final String QUEUE_PREFS = "shuf_downloader_queue";
+    private static final String QUEUE_KEY = "jobs";
+
+    private android.content.SharedPreferences queuePrefs() {
+        return ctx.getSharedPreferences(QUEUE_PREFS, Context.MODE_PRIVATE);
+    }
+
+    /** How many finished jobs are kept in the saved history. */
+    private static final int MAX_SAVED = 50;
+
+    private void save() {
+        while (jobs.size() > MAX_SAVED) {
+            int victim = -1;
+            for (int i = 0; i < jobs.size(); i++) {
+                int st = jobs.get(i).state;
+                if (st == DONE || st == FAILED || st == CANCELED) { victim = i; break; }
+            }
+            if (victim < 0) break;          // everything left is active: keep it
+            jobs.remove(victim);
+            notifyChanged();
+        }
+        StringBuilder b = new StringBuilder("[");
+        for (int i = 0; i < jobs.size(); i++) {
+            Job j = jobs.get(i);
+            if (i > 0) b.append(',');
+            b.append('{')
+                .append("\"id\":").append(Json.quote(j.id)).append(',')
+                .append("\"name\":").append(Json.quote(j.name)).append(',')
+                .append("\"url\":").append(Json.quote(j.url)).append(',')
+                .append("\"file\":").append(Json.quote(j.file == null ? null : j.file.getName())).append(',')
+                .append("\"state\":").append(j.state).append(',')
+                .append("\"done\":").append(j.done).append(',')
+                .append("\"total\":").append(j.total).append(',')
+                .append("\"mime\":").append(Json.quote(j.mime)).append(',')
+                .append("\"folder\":").append(Json.quote(j.folder)).append(',')
+                .append("\"published\":").append(Json.quote(j.publishedName)).append(',')
+                .append("\"publishedUri\":").append(Json.quote(j.publishedUri))
+                .append('}');
+        }
+        b.append(']');
+        queuePrefs().edit().putString(QUEUE_KEY, b.toString()).apply();
+    }
+
+    private void load() {
+        String raw = queuePrefs().getString(QUEUE_KEY, null);
+        if (raw == null) return;
+        List<Object> arr = Json.asArray(Json.parse(raw));
+        if (arr == null) return;
+        for (Object o : arr) {
+            Map<String, Object> m = Json.asObject(o);
+            if (m == null) continue;
+            String url = Json.str(m, "url");
+            String file = Json.str(m, "file");
+            if (url == null || file == null) continue;
+            Job j = new Job();
+            j.id = Json.str(m, "id");
+            j.name = Json.str(m, "name");
+            j.url = url;
+            j.file = new File(downloadDir(), file);
+            j.mime = Json.str(m, "mime");
+            j.folder = Json.str(m, "folder");
+            j.done = (long) Json.num(m, "done", 0);
+            j.total = (long) Json.num(m, "total", 0);
+            j.publishedName = Json.str(m, "published");
+            j.publishedUri = Json.str(m, "publishedUri");
+            int state = (int) Json.num(m, "state", QUEUED);
+            if (state == RUNNING || state == QUEUED || state == PAUSED) state = QUEUED;
+            j.state = state;
+            jobs.add(j);
+        }
+        cleanOrphans();
+        notifyChanged();
+    }
+
+    /** Part files left behind by a job that is no longer in the queue are deleted. */
+    private void cleanOrphans() {
+        File[] files = downloadDir().listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            String name = f.getName();
+            if (!name.endsWith(".part") && !name.endsWith(".idx")) continue;
+            String base = name.endsWith(".idx") ? name.substring(0, name.length() - 4)
+                    : name.substring(0, name.length() - 5);
+            boolean known = false;
+            for (Job j : jobs) {
+                if (j.file != null && base.equals(j.file.getName())) { known = true; break; }
+            }
+            if (!known) f.delete();
+        }
+    }
+
+    private Downloader(Context c) {
+        ctx = c.getApplicationContext();
+        load();
+    }
 
     public static synchronized Downloader get(Context c) {
         if (instance == null) instance = new Downloader(c);
@@ -112,6 +277,38 @@ public final class Downloader {
     }
 
     public List<Job> jobs() { return jobs; }
+
+    /** The job for a link, or null. Used to put a state mark on a card. */
+    public static Job jobFor(Context c, String url) {
+        if (url == null) return null;
+        for (Job j : get(c).jobs()) {
+            if (url.equals(j.url)) return j;
+        }
+        return null;
+    }
+
+    /** A short Arabic state label for a card, or null when the link is not in the queue. */
+    public static String badge(Context c, String url) {
+        Job j = jobFor(c, url);
+        if (j == null) return null;
+        switch (j.state) {
+            case QUEUED: return c.getString(R.string.st_queued);
+            case RUNNING: return c.getString(R.string.st_running,
+                    j.total > 0 ? (int) (j.done * 100 / j.total) : 0);
+            case PAUSED: return c.getString(R.string.st_paused);
+            case DONE: return c.getString(R.string.st_done);
+            case FAILED: return c.getString(R.string.st_failed);
+            default: return null;
+        }
+    }
+
+    /** How many transfers are active right now (queued, running or paused by the user). */
+    public static int activeCount(Context c) {
+        int n = 0;
+        for (Job j : get(c).jobs())
+            if (j.state == QUEUED || j.state == RUNNING || j.state == PAUSED) n++;
+        return n;
+    }
 
     public void addListener(Listener l) { if (!listeners.contains(l)) listeners.add(l); }
 
@@ -137,9 +334,15 @@ public final class Downloader {
         return enqueue(name, url, null);
     }
 
+    public Job enqueue(String name, String url, String mime, String folder) {
+        Job j = enqueue(name, url, mime);
+        j.folder = folder;
+        return j;
+    }
+
     public Job enqueue(String name, String url, String mime) {
         for (Job j : jobs) {
-            if (url != null && url.equals(j.url) && j.state != FAILED && j.state != CANCELED) return j;
+            if (url != null && url.equals(j.url) && j.state != FAILED && j.state != CANCELED && j.state != DONE) return j;
         }
         Job j = new Job();
         j.id = UUID.randomUUID().toString().substring(0, 8);
@@ -150,8 +353,10 @@ public final class Downloader {
         if (!ext.matches("\\.[A-Za-z0-9]{2,5}")) ext = ".video";
         j.file = new File(downloadDir(), safeName(j.name) + "-" + j.id + ext);
         j.mime = mime;
+        j.hls = isHls(url);
         jobs.add(j);
         notifyChanged();
+        save();
         startWorker();
         return j;
     }
@@ -162,11 +367,36 @@ public final class Downloader {
         return out.isEmpty() ? "file" : out;
     }
 
+    /** Stops the transfer where it is; the file keeps what it already has. */
+    public void pause(String id) {
+        for (Job j : jobs) {
+            if (j.id.equals(id) && (j.state == RUNNING || j.state == QUEUED)) {
+                j.pauseRequested = true;
+                if (j.state == QUEUED) j.state = PAUSED;
+                notifyChanged();
+                save();
+            }
+        }
+    }
+
+    /** Carries on from the byte (or the segment) the job stopped at. */
+    public void resume(String id) {
+        for (Job j : jobs) {
+            if (j.id.equals(id) && j.state == PAUSED) {
+                j.pauseRequested = false;
+                j.state = QUEUED;
+                notifyChanged();
+                save();
+                startWorker();
+            }
+        }
+    }
+
     public void cancel(String id) {
         for (Job j : jobs) {
             if (j.id.equals(id)) {
                 j.cancelRequested = true;
-                if (j.state == QUEUED) { j.state = CANCELED; notifyChanged(); }
+                if (j.state == QUEUED) { j.state = CANCELED; notifyChanged(); save(); }
             }
         }
     }
@@ -178,6 +408,7 @@ public final class Downloader {
                 j.cancelRequested = false;
                 j.state = QUEUED;
                 notifyChanged();
+                save();
                 startWorker();
             }
         }
@@ -190,9 +421,11 @@ public final class Downloader {
                 if (j.file != null) {
                     j.file.delete();
                     new File(j.file.getAbsolutePath() + ".part").delete();
+                    new File(j.file.getAbsolutePath() + ".idx").delete();
                 }
                 jobs.remove(i);
                 notifyChanged();
+                save();
                 return;
             }
         }
@@ -205,8 +438,20 @@ public final class Downloader {
             try {
                 while (true) {
                     Job next = null;
-                    for (Job j : jobs) if (j.state == QUEUED) { next = j; break; }
-                    if (next == null) break;
+                    long soonest = Long.MAX_VALUE;
+                    long now = System.currentTimeMillis();
+                    for (Job j : jobs) {
+                        if (j.state != QUEUED) continue;
+                        if (j.retryAt > now) { soonest = Math.min(soonest, j.retryAt); continue; }
+                        next = j;
+                        break;
+                    }
+                    if (next == null) {
+                        if (soonest == Long.MAX_VALUE) break;      // nothing left to do
+                        long wait = Math.max(500, Math.min(2000, soonest - System.currentTimeMillis()));
+                        try { Thread.sleep(wait); } catch (InterruptedException ignored) { }
+                        continue;
+                    }
                     while (runJob(next)) { /* only reopens after playback completes */ }
                 }
             } finally {
@@ -221,26 +466,88 @@ public final class Downloader {
     }
 
     private boolean runJob(Job j) {
-        while (!j.cancelRequested && !beginTransfer()) {
+        while (!j.cancelRequested && !j.pauseRequested && !beginTransfer()) {
             if (j.state != PAUSED) { j.state = PAUSED; notifyChanged(); }
             try { Thread.sleep(150); } catch (InterruptedException ignored) { }
         }
+        if (j.pauseRequested) { endTransfer(); j.state = PAUSED; notifyChanged(); return false; }
         if (j.cancelRequested) { endTransfer(); j.state = CANCELED; notifyChanged(); return false; }
         j.state = RUNNING;
         notifyChanged();
+        save();
         notifyProgress(j);
         try {
-            return isHls(j.url) ? runHls(j) : runDirect(j);
+            // a panel often points at another link that points at the media: follow it first
+            String target = j.url;
+            if (target != null && target.startsWith("http")) {
+                Resolved r = resolve(target);
+                j.chain = r.chain;
+                j.cookieHdr = r.cookieHdr != null && !r.cookieHdr.isEmpty() ? r.cookieHdr : null;
+                j.referer = r.referer;
+                target = r.url;
+                android.util.Log.i("ShufDl", "chain: " + j.chain);
+                notifyChanged();
+                boolean hls = "hls".equals(r.type) || isHls(target);
+                if (!hls) {
+                    // the link said .m3u8 but what came back is the file itself: name it by its own type
+                    String ext = extensionOf(target);
+                    if (ext != null && !j.file.getName().toLowerCase().endsWith("." + ext)) {
+                        j.file = new File(j.file.getParentFile(), baseName(j.file.getName()) + "." + ext);
+                    }
+                }
+                return hls ? runHls(j, target) : runDirect(j, target);
+            }
+            return isHls(target) ? runHls(j, target) : runDirect(j, target);
         } catch (Exception e) {
-            if (j.cancelRequested) { j.state = CANCELED; return false; }
-            j.state = FAILED;
+            if (j.cancelRequested) { j.state = CANCELED; save(); return false; }
             String detail = e.getMessage();
-            j.error = known(detail) ? detail : ctx.getString(R.string.dl_incomplete);
+            if (temporary(e, detail) && j.attempts < 6) {
+                // the network or the panel is not answering: wait longer each time, then try again
+                j.attempts++;
+                long waitSeconds = Math.min(120, 5L * (1L << (j.attempts - 1)));
+                j.retryAt = System.currentTimeMillis() + waitSeconds * 1000L;
+                j.error = ctx.getString(R.string.dl_waiting_network, waitSeconds);
+                j.state = QUEUED;
+                save();
+                notifyChanged();
+                return false;
+            }
+            j.state = FAILED;
+            j.error = (e instanceof Stop || known(detail)) ? detail : ctx.getString(R.string.dl_incomplete);
+            save();
             return false;
         } finally {
             endTransfer();
             clearNotification();
             notifyChanged();
+        }
+    }
+
+    /**
+     * A failure worth retrying: the server or the network was not there. A file the server
+     * refused (HTTP 4xx) and anything we decided ourselves are final.
+     */
+    private boolean temporary(Exception e, String detail) {
+        if (e instanceof Stop) return false;
+        if (detail != null && known(detail)) return false;
+        if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException
+                || e instanceof java.net.SocketTimeoutException || e instanceof java.net.SocketException) return true;
+        if (detail == null || detail.isEmpty()) return true;
+        if (detail.matches("HTTP 4[0-9][0-9]")) return false;     // refused: the file is not there
+        return true;                                              // 5xx, 408/429, plain IO
+    }
+
+    /** Free space where part files are written. */
+    private long freeSpace() { return downloadDir().getUsableSpace(); }
+
+    /** Refuses to start a transfer that cannot fit, and says how much room is needed. */
+    private void requireSpace(long bytes) throws IOException {
+        long margin = 20L * 1024 * 1024;
+        if (bytes <= 0) return;
+        long free = freeSpace();
+        if (free < bytes + margin) {
+            long needMb = Math.max(1, (bytes + margin - free) / (1024 * 1024));
+            throw new Stop(ctx.getString(R.string.dl_no_space, needMb));
         }
     }
 
@@ -252,20 +559,182 @@ public final class Downloader {
             || detail.equals(ctx.getString(R.string.dl_incomplete))
             || detail.equals(ctx.getString(R.string.dl_direct_only))
             || detail.equals(ctx.getString(R.string.dl_hls_encrypted))
-            || detail.equals(ctx.getString(R.string.dl_folder_missing));
+            || detail.equals(ctx.getString(R.string.dl_folder_missing))
+            || detail.equals(ctx.getString(R.string.dl_size_mismatch));
+    }
+
+    /**
+     * Panels hand out a link that points at another link that finally plays. This walks that
+     * chain by hand (301/302/303/307/308), keeps the cookies and the headers it picked up, stops
+     * on a loop or after ten hops, and looks at what the last answer is: a media file, a playlist,
+     * or a page with the player in it, where it digs the real media link out.
+     */
+    private static class Resolved {
+        String url;
+        String type;
+        String chain;
+        String cookieHdr;
+        String referer;
+    }
+
+    private Resolved resolve(String url) throws IOException {
+        Resolved out = new Resolved();
+        out.url = url;
+        StringBuilder chain = new StringBuilder();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.Map<String, String> cookies = new java.util.HashMap<>();
+        String referer = null;
+        for (int hop = 0; hop < 10; hop++) {
+            if (!seen.add(url)) throw new IOException(ctx.getString(R.string.dl_redirect_loop));
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(15000);
+            c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("Accept", "*/*");
+            if (referer != null) c.setRequestProperty("Referer", referer);
+            if (!cookies.isEmpty()) c.setRequestProperty("Cookie", cookieHeader(cookies));
+            int code;
+            try {
+                code = c.getResponseCode();
+            } finally {
+                // nothing to read on a redirect; the connection is closed below
+            }
+            String type = c.getContentType() == null ? "" : c.getContentType().toLowerCase();
+            if (chain.length() > 0) chain.append(" → ");
+            chain.append(code).append(' ').append(shorten(url));
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String location = c.getHeaderField("Location");
+                readCookies(c, cookies);
+                c.disconnect();
+                if (location == null) throw new IOException("HTTP " + code);
+                referer = url;
+                url = new URL(new URL(url), location).toString();
+                continue;
+            }
+            if (code != 200) {
+                c.disconnect();
+                throw new IOException("HTTP " + code);
+            }
+            readCookies(c, cookies);
+            if (type.contains("mpegurl") || type.contains("m3u")) {
+                c.disconnect();
+                out.url = url;
+                out.type = "hls";
+                out.chain = chain.toString();
+                out.cookieHdr = cookieHeader(cookies);
+                out.referer = referer;
+                return out;
+            }
+            if (type.startsWith("text/") || type.contains("javascript")) {
+                String page = readPage(c);
+                c.disconnect();
+                // some panels serve the playlist as plain text: the header is what tells us
+                if (page.trim().startsWith("#EXTM3U")) {
+                    out.url = url;
+                    out.type = "hls";
+                    out.chain = chain.toString();
+                    out.cookieHdr = cookieHeader(cookies);
+                    out.referer = referer;
+                    return out;
+                }
+                String found = mediaFromPage(page, url);
+                if (found == null) throw new IOException(ctx.getString(R.string.dl_no_media_in_page));
+                chain.append(" · صفحة → ").append(shorten(found));
+                referer = url;
+                url = found;
+                continue;
+            }
+            c.disconnect();
+            out.url = url;
+            out.type = "file";
+            out.chain = chain.toString();
+            out.cookieHdr = cookieHeader(cookies);
+            out.referer = referer;
+            return out;
+        }
+        throw new IOException(ctx.getString(R.string.dl_too_many_redirects));
+    }
+
+    private static String shorten(String url) {
+        if (url == null) return "";
+        return url.length() <= 70 ? url : url.substring(0, 40) + "…" + url.substring(url.length() - 24);
+    }
+
+    private static String cookieHeader(java.util.Map<String, String> cookies) {
+        StringBuilder b = new StringBuilder();
+        for (java.util.Map.Entry<String, String> e : cookies.entrySet()) {
+            if (b.length() > 0) b.append("; ");
+            b.append(e.getKey()).append('=').append(e.getValue());
+        }
+        return b.toString();
+    }
+
+    private static void readCookies(HttpURLConnection c, java.util.Map<String, String> into) {
+        java.util.List<String> raw = c.getHeaderFields().get("Set-Cookie");
+        if (raw == null) raw = c.getHeaderFields().get("set-cookie");
+        if (raw == null) return;
+        for (String line : raw) {
+            int eq = line.indexOf('=');
+            int semi = line.indexOf(';');
+            if (eq <= 0) continue;
+            String name = line.substring(0, eq).trim();
+            String value = line.substring(eq + 1, semi > eq ? semi : line.length()).trim();
+            into.put(name, value);
+        }
+    }
+
+    private String readPage(HttpURLConnection c) throws IOException {
+        try (InputStream in = c.getInputStream()) {
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                b.write(buf, 0, n);
+                if (b.size() > 2 * 1024 * 1024) break;      // a player page, not a file
+            }
+            return new String(b.toByteArray(), "UTF-8");
+        }
+    }
+
+    /** Finds the real media link in a player page: source tags, data attributes, or a setup block. */
+    private static String mediaFromPage(String page, String base) {
+        if (page == null) return null;
+        String[] patterns = {
+            "(?i)<source[^>]+src=[\"']([^\"']+)[\"']",
+            "(?i)<video[^>]+src=[\"']([^\"']+)[\"']",
+            "(?i)data-(?:src|file|url|video)=[\"']([^\"']+)[\"']",
+            "(?i)[\"']file[\"']\\s*:\\s*[\"']([^\"']+)[\"']",
+            "(?i)(https?://[^\"'\\s]+\\.m3u8[^\"'\\s]*)",
+            "(?i)(https?://[^\"'\\s]+\\.(?:mp4|mkv|ts|m4v)[^\"'\\s]*)"
+        };
+        for (String pattern : patterns) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(pattern).matcher(page);
+            if (m.find()) {
+                String found = m.group(1).replace("\\/", "/");
+                try {
+                    return new URL(new URL(base), found).toString();
+                } catch (Exception e) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     /** One file on the server: a single request, resumed with a Range header. */
-    private boolean runDirect(Job j) throws IOException {
+    private boolean runDirect(Job j, String target) throws IOException {
         File part = new File(j.file.getAbsolutePath() + ".part");
         long have = part.length();
         HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL(j.url).openConnection();
+            c = (HttpURLConnection) new URL(target).openConnection();
             c.setConnectTimeout(10000);
             c.setReadTimeout(10000);
             c.setRequestProperty("User-Agent", UA);
             c.setRequestProperty("Accept-Encoding", "identity");
+            if (j.cookieHdr != null) c.setRequestProperty("Cookie", j.cookieHdr);
+            if (j.referer != null) c.setRequestProperty("Referer", j.referer);
             if (have > 0) c.setRequestProperty("Range", "bytes=" + have + "-");
             int code = c.getResponseCode();
             if (watching()) { j.state = PAUSED; return true; }
@@ -286,23 +755,30 @@ public final class Downloader {
                 if (length <= 0) throw new IOException(ctx.getString(R.string.dl_direct_only));
                 j.total = length;
             }
+            requireSpace(j.total - have);
             j.done = have;
             try (InputStream in = c.getInputStream(); RandomAccessFile out = new RandomAccessFile(part, "rw")) {
                 byte[] buf = new byte[32768];
                 out.seek(have);
                 long lastTick = 0;
-                while (!j.cancelRequested && !watching() && j.done < j.total) {
+                while (!j.cancelRequested && !j.pauseRequested && !watching() && j.done < j.total) {
                     int n = in.read(buf, 0, (int) Math.min(buf.length, j.total - j.done));
                     if (n < 0) break;
                     out.write(buf, 0, n);
                     j.done += n;
+                    j.bytes = j.done;
+                    sampleSpeed(j);
                     long now = android.os.SystemClock.elapsedRealtime();
                     if (now - lastTick >= 500) { lastTick = now; notifyChanged(); notifyProgress(j); }
                 }
             }
             if (j.cancelRequested) { j.state = CANCELED; return false; }
+            if (j.pauseRequested) { j.state = PAUSED; return false; }
             if (j.done < j.total && watching()) { j.state = PAUSED; return true; }
             if (j.done != j.total) throw new IOException(ctx.getString(R.string.dl_incomplete));
+            // what is on the disk must be the whole file, or the download is not finished
+            if (part.length() != j.total) throw new IOException(ctx.getString(R.string.dl_size_mismatch));
+            j.attempts = 0;
             publish(j, part);
             return false;
         } finally {
@@ -317,13 +793,13 @@ public final class Downloader {
     // The segments are counted for progress, and the position is written next to the
     // part file so a download paused for playback carries on instead of starting over.
 
-    private boolean runHls(Job j) throws Exception {
-        String playlistUrl = j.url;
-        String text = fetchText(playlistUrl);
+    private boolean runHls(Job j, String target) throws Exception {
+        String playlistUrl = target;
+        String text = fetchText(playlistUrl, j);
         String variant = pickVariant(text);
         if (variant != null) {
             playlistUrl = resolve(playlistUrl, variant);
-            text = fetchText(playlistUrl);
+            text = fetchText(playlistUrl, j);
         }
         List<String> segments = new ArrayList<>();
         List<String> keys = new ArrayList<>();
@@ -376,51 +852,199 @@ public final class Downloader {
         j.total = segments.size() + extra;
         j.done = start + extra;
         java.util.Map<String, byte[]> keyCache = new java.util.HashMap<>();
+        long written = 0;
         try (RandomAccessFile out = new RandomAccessFile(part, "rw")) {
             if (start == 0) {
                 out.setLength(0);
-                if (fmp4) { out.write(fetchBytes(initUrl)); writeSmall(index, "0 " + out.length()); }
+                if (fmp4) { out.write(fetchBytes(initUrl, j)); writeSmall(index, "0 " + out.length()); }
             } else {
                 out.seek(offset);
             }
             for (int i = start; i < segments.size(); i++) {
                 if (j.cancelRequested) { j.state = CANCELED; return false; }
+                if (j.pauseRequested) { j.state = PAUSED; return false; }
                 if (watching()) { j.state = PAUSED; return true; }
-                byte[] data = fetchBytes(segments.get(i));
+                byte[] data = fetchBytes(segments.get(i), j);
                 String uri = keys.get(i);
                 if (uri != null) {
                     byte[] key = keyCache.get(uri);
-                    if (key == null) { key = fetchBytes(uri); keyCache.put(uri, key); }
+                    if (key == null) { key = fetchBytes(uri, j); keyCache.put(uri, key); }
                     byte[] segIv = ivs.get(i) != null ? ivs.get(i) : sequenceIv(mediaSequence + i);
                     data = decrypt(data, key, segIv);
                 }
+                requireSpace(data.length);
                 out.write(data);
+                written += data.length;
+                j.bytes = written;
+                sampleSpeed(j);
                 j.done = i + 1 + extra;
                 writeSmall(index, (i + 1) + " " + out.length());
                 notifyChanged();
                 notifyProgress(j);
             }
         }
+        if (part.length() != written) throw new IOException(ctx.getString(R.string.dl_size_mismatch));
+        j.attempts = 0;
+        if (!fmp4) {
+            // a joined transport stream is not playable everywhere: offer the same tracks as MP4
+            File mp4 = new File(j.file.getParentFile(), baseName(j.file.getName()) + ".mp4");
+            File temp = new File(j.file.getParentFile(), baseName(j.file.getName()) + ".mp4.part");
+            j.state = RUNNING;
+            notifyChanged();
+            if (remuxToMp4(part, temp)) {
+                part.delete();
+                j.file = mp4;
+                j.mime = "video/mp4";
+                publish(j, temp);
+                return false;
+            }
+            // the platform muxer refuses some codecs; ffmpeg carries them
+            if (ffmpegRemux(part, temp) && temp.length() > part.length() / 2) {
+                part.delete();
+                j.file = mp4;
+                j.mime = "video/mp4";
+                publish(j, temp);
+                return false;
+            }
+            temp.delete();
+            j.note = ctx.getString(R.string.dl_mp4_failed);
+        }
         publish(j, part);
         return false;
     }
 
+    /** Bytes per second, measured over roughly a second so the row does not flicker. */
+    private void sampleSpeed(Job j) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (j.lastSampleAt == 0) {
+            j.lastSampleAt = now;
+            j.lastSampleBytes = j.bytes;
+            return;
+        }
+        long dt = now - j.lastSampleAt;
+        if (dt < 800) return;
+        j.speedBps = Math.max(0, (j.bytes - j.lastSampleBytes) * 1000 / dt);
+        j.lastSampleAt = now;
+        j.lastSampleBytes = j.bytes;
+    }
+
+    /**
+     * Rewrites a finished transport stream as MP4 without re-encoding: the same video and audio
+     * tracks, copied sample by sample. Phones and galleries open MP4 everywhere, which is why
+     * 1DM converts .ts to .mp4 once the download is done. Returns false when the streams cannot
+     * be carried by MP4 (an audio codec MP4 does not allow, for instance) and the .ts is kept.
+     */
+    private boolean remuxToMp4(File in, File out) {
+        android.media.MediaExtractor extractor = new android.media.MediaExtractor();
+        android.media.MediaMuxer muxer = null;
+        boolean started = false;
+        try {
+            extractor.setDataSource(in.getAbsolutePath());
+            muxer = new android.media.MediaMuxer(out.getAbsolutePath(),
+                    android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            int count = extractor.getTrackCount();
+            int[] target = new int[count];
+            int chosen = 0;
+            int bufferSize = 1024 * 1024;
+            StringBuilder tracks = new StringBuilder();
+            for (int i = 0; i < count; i++) {
+                target[i] = -1;
+                android.media.MediaFormat format = extractor.getTrackFormat(i);
+                String mime = format.getString(android.media.MediaFormat.KEY_MIME);
+                tracks.append(mime).append(' ');
+                if (mime == null) continue;
+                if (!mime.startsWith("video/") && !mime.startsWith("audio/")) continue;
+                target[i] = muxer.addTrack(format);
+                extractor.selectTrack(i);
+                chosen++;
+                if (format.containsKey(android.media.MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                    bufferSize = Math.max(bufferSize, format.getInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE));
+                }
+            }
+            if (chosen == 0) {
+                android.util.Log.w("ShufMp4", "no usable tracks: " + tracks);
+                return false;
+            }
+            muxer.start();
+            started = true;
+            java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocateDirect(bufferSize);
+            android.media.MediaCodec.BufferInfo info = new android.media.MediaCodec.BufferInfo();
+            int samples = 0;
+            while (true) {
+                int size = extractor.readSampleData(buffer, 0);
+                if (size < 0) break;
+                int track = extractor.getSampleTrackIndex();
+                if (track >= 0 && target[track] >= 0) {
+                    info.offset = 0;
+                    info.size = size;
+                    info.presentationTimeUs = extractor.getSampleTime();
+                    info.flags = extractor.getSampleFlags();
+                    muxer.writeSampleData(target[track], buffer, info);
+                    samples++;
+                }
+                extractor.advance();
+            }
+            try { muxer.stop(); } catch (Exception e) {
+                android.util.Log.w("ShufMp4", "stop failed: " + e);
+                return false;
+            }
+            started = false;
+            long size = out.length();
+            android.util.Log.i("ShufMp4", "tracks=" + tracks + " samples=" + samples
+                    + " in=" + in.length() + " out=" + size);
+            // a real remux keeps almost all of the payload; anything much smaller is broken
+            return samples > 0 && size > in.length() / 2;
+        } catch (Exception e) {
+            android.util.Log.w("ShufMp4", "failed: " + e);
+            return false;
+        } finally {
+            try { if (started && muxer != null) muxer.stop(); } catch (Exception ignored) { }
+            try { if (muxer != null) muxer.release(); } catch (Exception ignored) { }
+            try { extractor.release(); } catch (Exception ignored) { }
+        }
+    }
+
+    /**
+     * Same remux with ffmpeg, for the tracks MediaMuxer will not take (AC-3, E-AC-3, HEVC in TS).
+     * The stream is copied, never re-encoded, so it stays quick. Not available on every ABI:
+     * the call is wrapped, and a build without ffmpeg simply keeps the .ts.
+     */
+    private boolean ffmpegRemux(File in, File out) {
+        try {
+            String cmd = "-y -i \"" + in.getAbsolutePath() + "\" -c copy -movflags +faststart \""
+                    + out.getAbsolutePath() + "\"";
+            com.arthenica.ffmpegkit.FFmpegSession session =
+                    com.arthenica.ffmpegkit.FFmpegKit.execute(cmd);
+            boolean ok = com.arthenica.ffmpegkit.ReturnCode.isSuccess(session.getReturnCode());
+            android.util.Log.i("ShufFfmpeg", "ok=" + ok + " rc=" + session.getReturnCode()
+                    + " out=" + out.length() + " in=" + in.length());
+            return ok;
+        } catch (Throwable e) {
+            android.util.Log.w("ShufFfmpeg", "unavailable: " + e);
+            return false;
+        }
+    }
+
     private void publish(Job j, File part) throws IOException {
-        String published = SafStore.publish(ctx, j.file.getName(), j.mime, part);
+        android.net.Uri published = SafStore.publish(ctx, j.file.getName(), j.mime, part, j.folder);
         if (published == null) throw new IOException(ctx.getString(R.string.dl_folder_missing));
-        j.publishedName = published;
+        j.publishedName = j.file.getName();
+        j.publishedUri = published.toString();
         part.delete();
         new File(j.file.getAbsolutePath() + ".idx").delete();
         j.state = DONE;
+        save();
     }
 
-    private String fetchText(String url) throws IOException {
+    private String fetchText(String url, Job j) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
             c.setConnectTimeout(15000);
             c.setReadTimeout(15000);
             c.setRequestProperty("User-Agent", UA);
             c.setRequestProperty("Accept-Encoding", "identity");
+            if (j != null && j.cookieHdr != null) c.setRequestProperty("Cookie", j.cookieHdr);
+            if (j != null && j.referer != null) c.setRequestProperty("Referer", j.referer);
             int code = c.getResponseCode();
             if (code != 200) throw new IOException("HTTP " + code);
             try (InputStream in = c.getInputStream()) {
@@ -438,13 +1062,15 @@ public final class Downloader {
         }
     }
 
-    private byte[] fetchBytes(String url) throws IOException {
+    private byte[] fetchBytes(String url, Job j) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
             c.setConnectTimeout(15000);
             c.setReadTimeout(20000);
             c.setRequestProperty("User-Agent", UA);
             c.setRequestProperty("Accept-Encoding", "identity");
+            if (j != null && j.cookieHdr != null) c.setRequestProperty("Cookie", j.cookieHdr);
+            if (j != null && j.referer != null) c.setRequestProperty("Referer", j.referer);
             int code = c.getResponseCode();
             if (code != 200 && code != 206) throw new IOException("HTTP " + code);
             try (InputStream in = c.getInputStream()) {
@@ -516,6 +1142,22 @@ public final class Downloader {
         return cipher.doFinal(data);
     }
 
+    /** The media extension carried by a link, or null when the link does not name one. */
+    private static String extensionOf(String url) {
+        try {
+            String path = new java.net.URI(url).getPath();
+            if (path == null) return null;
+            int dot = path.lastIndexOf('.');
+            if (dot < 0 || dot < path.lastIndexOf('/')) return null;
+            String ext = path.substring(dot + 1).toLowerCase();
+            if (ext.equals("mp4") || ext.equals("mkv") || ext.equals("webm") || ext.equals("ts")
+                    || ext.equals("m4v") || ext.equals("mov") || ext.equals("avi")) return ext;
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static String baseName(String name) {
         int dot = name.lastIndexOf('.');
         return dot > 0 ? name.substring(0, dot) : name;
@@ -539,6 +1181,11 @@ public final class Downloader {
         } catch (Exception ignored) { }
     }
 
+    /** A stop we decided on ourselves (no space, not a video, folder missing): never retried. */
+    private static class Stop extends IOException {
+        Stop(String message) { super(message); }
+    }
+
     private static long parseLong(String value) {
         try { return Long.parseLong(value); } catch (Exception e) { return -1; }
     }
@@ -554,13 +1201,45 @@ public final class Downloader {
             nm.createNotificationChannel(c);
         }
         int pct = j.total > 0 ? (int) (j.done * 100 / j.total) : 0;
+        StringBuilder detail = new StringBuilder();
+        if (j.total > 0 && j.done >= j.total) detail.append(ctx.getString(R.string.dl_saving));
+        else {
+            if (j.hls && j.total > 0) detail.append(ctx.getString(R.string.dl_segments, j.done, j.total));
+            else detail.append(pct).append('%');
+            if (j.speedBps > 0 && j.state == RUNNING) {
+                detail.append(" · ").append(Math.max(1, j.speedBps / (1024 * 1024))).append(" MB/s");
+                if (!j.hls && j.total > j.bytes) {
+                    long left = (j.total - j.bytes) / j.speedBps;
+                    detail.append(" · ").append(ctx.getString(R.string.dl_left,
+                            String.format(java.util.Locale.ROOT, "%d:%02d", left / 60, left % 60)));
+                }
+            }
+        }
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, ch)
                 .setSmallIcon(android.R.drawable.stat_sys_download)
                 .setContentTitle(j.name)
-                .setContentText(j.total > 0 && j.done >= j.total ? ctx.getString(R.string.dl_saving) : pct + "%")
+                .setContentText(detail.toString())
                 .setProgress(100, pct, j.total <= 0)
+                .setOnlyAlertOnce(true)
                 .setOngoing(true);
+        if (j.state == RUNNING || j.state == QUEUED) {
+            b.addAction(0, ctx.getString(R.string.dl_pause), action(DownloadReceiver.ACTION_PAUSE, j.id, 1));
+        } else if (j.state == PAUSED) {
+            b.addAction(0, ctx.getString(R.string.dl_resume), action(DownloadReceiver.ACTION_RESUME, j.id, 2));
+        }
+        b.addAction(0, ctx.getString(R.string.cancel), action(DownloadReceiver.ACTION_CANCEL, j.id, 3));
         try { nm.notify(1001, b.build()); } catch (SecurityException ignored) { }
+    }
+
+    /** A notification button that works without opening the app. */
+    private android.app.PendingIntent action(String action, String jobId, int code) {
+        android.content.Intent i = new android.content.Intent(ctx, DownloadReceiver.class);
+        i.setAction(action);
+        i.putExtra(DownloadReceiver.EXTRA_ID, jobId);
+        int flags = android.os.Build.VERSION.SDK_INT >= 23
+                ? android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE
+                : android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+        return android.app.PendingIntent.getBroadcast(ctx, code * 1000 + Math.abs(jobId.hashCode() % 1000), i, flags);
     }
 
     public void clearNotification() {

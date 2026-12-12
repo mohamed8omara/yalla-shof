@@ -81,8 +81,92 @@ public final class SafStore {
         return last == null ? tree.toString() : last.substring(last.indexOf(':') + 1);
     }
 
-    /** Copies the finished part file into the user's folder; returns the visible file name or null. */
-    public static String publish(Context ctx, String fileName, String mime, File source) {
+    /**
+     * Finds a file in the chosen folder by its name. Used when the uri we stored at publish
+     * time is no longer usable, so a finished download stays playable.
+     */
+    public static Uri find(Context ctx, String name) {
+        Uri tree = tree(ctx);
+        if (tree == null || name == null || name.isEmpty()) return null;
+        ContentResolver resolver = ctx.getContentResolver();
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree,
+                DocumentsContract.getTreeDocumentId(tree));
+        android.database.Cursor c = null;
+        try {
+            c = resolver.query(children, new String[]{
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null);
+            if (c == null) return null;
+            while (c.moveToNext()) {
+                if (name.equals(c.getString(1)))
+                    return DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) try { c.close(); } catch (Exception ignored) { }
+        }
+        return null;
+    }
+
+    /** The download folder itself, so the user can open it in the phone's file manager. */
+    public static Uri folder(Context ctx) {
+        Uri tree = tree(ctx);
+        if (tree == null) return null;
+        return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+    }
+
+    /** Copies the finished part file into the user's folder; returns the new file or null. */
+    public static Uri publish(Context ctx, String fileName, String mime, File source) {
+        return publish(ctx, fileName, mime, source, null);
+    }
+
+    /**
+     * Same, but inside a named subfolder of the chosen folder (the way a download manager keeps
+     * films and episodes apart). The subfolder is created once and reused.
+     */
+    public static Uri publish(Context ctx, String fileName, String mime, File source, String subfolder) {
+        Uri target = create(ctx, fileName, mime, source, subfolder);
+        return target;
+    }
+
+    private static Uri create(Context ctx, String fileName, String mime, File source, String subfolder) {
+        Uri tree = tree(ctx);
+        if (tree == null) return null;
+        Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+        if (subfolder != null && !subfolder.isEmpty()) {
+            Uri dir = find(ctx, subfolder);
+            if (dir == null) {
+                try {
+                    dir = DocumentsContract.createDocument(ctx.getContentResolver(), parent,
+                            DocumentsContract.Document.MIME_TYPE_DIR, subfolder);
+                } catch (Exception ignored) {
+                }
+            }
+            if (dir != null) parent = dir;
+        }
+        ContentResolver resolver = ctx.getContentResolver();
+        String type = mime == null || mime.isEmpty() ? "application/octet-stream" : mime;
+        try {
+            Uri target = DocumentsContract.createDocument(resolver, parent, type, fileName);
+            if (target == null) return null;
+            try (InputStream in = new FileInputStream(source); OutputStream out = resolver.openOutputStream(target, "w")) {
+                if (out == null) return null;
+                byte[] buffer = new byte[65536];
+                int read;
+                while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
+                out.flush();
+            }
+            return target;
+        } catch (SecurityException e) {
+            clear(ctx);
+            return null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** Kept for the old call shape: copies into the folder root. */
+    private static Uri publishRoot(Context ctx, String fileName, String mime, File source) {
         Uri tree = tree(ctx);
         if (tree == null) return null;
         ContentResolver resolver = ctx.getContentResolver();
@@ -99,7 +183,7 @@ public final class SafStore {
                 while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
                 out.flush();
             }
-            return displayName;
+            return target;
         } catch (SecurityException e) {
             clear(ctx);   // the grant was revoked: ask for a folder again next time
             return null;

@@ -16,6 +16,8 @@ public class Channel {
     public boolean episode;
     public long addedAt;
     public String episodeDuration;
+    /** File name to use when this item is downloaded (series and episode number, no junk). */
+    public String downloadName;
 
     public String toJson() {
         Map<String, Object> m = new LinkedHashMap<>();

@@ -18,9 +18,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SourcesActivity extends Activity {
+    /** Set when the user asked to pick a source, so the last one is not opened for them again. */
+    public static final String EXTRA_PICK = "pick_source";
     private Store store;
     private final List<Source> items = new ArrayList<>();
     private Adapter adapter;
+    private boolean autoTried;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -51,6 +54,28 @@ public class SourcesActivity extends Activity {
         items.clear();
         items.addAll(store.sources());
         adapter.notifyDataSetChanged();
+        openLastSource();
+    }
+
+    /**
+     * The app opens on the source the user was last in, not on the list. The list is still one
+     * back press away, and «تغيير المصدر» inside the app comes back here with EXTRA_PICK set.
+     * A source that cannot be decrypted, or that was deleted, is not opened.
+     */
+    private void openLastSource() {
+        if (autoTried || getIntent() == null || getIntent().getBooleanExtra(EXTRA_PICK, false)) return;
+        if (!store.disclaimerAccepted()) return;      // the welcome dialog comes first
+        autoTried = true;
+        String last = store.lastSource();
+        if (last == null) return;
+        for (Source s : items) {
+            if (last.equals(s.id) && !s.broken) {
+                Intent i = new Intent(this, HomeActivity.class);
+                i.putExtra(ChannelsActivity.EXTRA_SOURCE, s.id);
+                startActivity(i);
+                return;
+            }
+        }
     }
 
     public void showDisclaimer() {

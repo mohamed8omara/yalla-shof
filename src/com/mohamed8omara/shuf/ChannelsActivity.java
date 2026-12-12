@@ -44,6 +44,7 @@ public class ChannelsActivity extends Activity {
     }
     public static final String EXTRA_SOURCE = "source_id";
     public static final String EXTRA_TAB = "tab";
+    public static final String EXTRA_CAT = "cat";
     public static final String EXTRA_RELOAD = "reload";
     private static final long CACHE_MAX_AGE = 6L * 60 * 60 * 1000;
 
@@ -53,6 +54,8 @@ public class ChannelsActivity extends Activity {
     private boolean selMode = false;
     private final java.util.LinkedHashSet<Channel> selSet = new java.util.LinkedHashSet<>();
     private View selBar;
+    private TextView dlTop;                       // how many transfers are running, in the top bar
+    private Downloader.Listener dlListener;
     private Store.Playlist currentPlaylist;
     private boolean visible;
     private ImageButton btnReload;
@@ -73,7 +76,8 @@ public class ChannelsActivity extends Activity {
     private final Map<String, String[]> epgCache = new HashMap<>();
     private int tab = 0;
     private String selectedCat = null;
-    private static final String FAVORITES = "@favorites", RESUME = "@resume", RECENT = "@recent";
+    private String pendingCat = null;      // a category to open once the lists are built
+    public static final String FAVORITES = "@favorites", RESUME = "@resume", RECENT = "@recent";
     private Channel previewChannel;
     private ExoPlayer previewPlayer;
     private int epgToken = 0;
@@ -94,7 +98,9 @@ public class ChannelsActivity extends Activity {
             return;
         }
         tab = getIntent().getIntExtra(EXTRA_TAB, 0);
-        ((TextView) findViewById(R.id.source_name)).setText(posterMode() ? getString(tab == 1 ? R.string.home_movies : R.string.home_series) : source.name);
+        pendingCat = getIntent().getStringExtra(EXTRA_CAT);
+        ((TextView) findViewById(R.id.source_name)).setText(tab == 2 ? getString(R.string.home_fav)
+                : posterMode() ? getString(tab == 1 ? R.string.home_movies : R.string.home_series) : source.name);
         if (posterMode()) {
             findViewById(R.id.preview_box).setVisibility(View.GONE);
             findViewById(R.id.catalog_search_row).setVisibility(View.GONE);
@@ -129,6 +135,19 @@ public class ChannelsActivity extends Activity {
         list.requestFocus();
 
         selBar = findViewById(R.id.sel_bar);
+        View titleView = findViewById(R.id.source_name);
+        if (titleView != null && titleView.getParent() instanceof android.view.ViewGroup) {
+            dlTop = new TextView(this);
+            dlTop.setTextSize(12);
+            dlTop.setTextColor(getResources().getColor(R.color.accent));
+            dlTop.setPadding(px(6), 0, px(6), 0);
+            dlTop.setOnClickListener(v -> startActivity(new android.content.Intent(this, DownloadsActivity.class)));
+            ((android.view.ViewGroup) titleView.getParent()).addView(dlTop, 1,
+                    new android.widget.LinearLayout.LayoutParams(-2, -2));
+        }
+        dlListener = () -> runOnUiThread(this::updateDlTop);
+        Downloader.get(this).addListener(dlListener);
+        updateDlTop();
         findViewById(R.id.sel_close).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { exitSelect(); }
         });
@@ -207,6 +226,7 @@ public class ChannelsActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (dlListener != null) Downloader.get(this).removeListener(dlListener);
         handler.removeCallbacksAndMessages(null);
         pool.shutdownNow();
         if (previewPlayer != null) {
@@ -373,9 +393,13 @@ public class ChannelsActivity extends Activity {
         return store.isFavorite(source.id, c.key());
     }
 
-    private boolean posterMode() { return tab == 1 || tab == 3; }
+    private boolean posterMode() { return tab == 1 || tab == 2 || tab == 3; }
 
     private void buildCats() {
+        if (pendingCat != null) {
+            selectedCat = pendingCat;
+            pendingCat = null;
+        }
         cats.removeAllViews();
         Map<String, Integer> counts = new java.util.LinkedHashMap<>();
         if (posterMode() && currentPlaylist != null) {
@@ -405,7 +429,8 @@ public class ChannelsActivity extends Activity {
             addCategory(RESUME, getString(R.string.continue_watching), resume);
             addCategory(RECENT, getString(R.string.recently_added), recent > 0 ? recent : null);
         }
-        for (Map.Entry<String, Integer> group : counts.entrySet()) addCategory(group.getKey(), group.getKey(), group.getValue());
+        if (tab != 2)
+            for (Map.Entry<String, Integer> group : counts.entrySet()) addCategory(group.getKey(), group.getKey(), group.getValue());
     }
 
     private boolean isRecent(Channel c) {
@@ -452,7 +477,7 @@ public class ChannelsActivity extends Activity {
                 shown.add(c);
             }
         }
-        if (tab == 2 && selectedCat == null) shown.addAll(store.favoriteEpisodes(source.id));
+        if (tab == 2 && !posterMode() && selectedCat == null) shown.addAll(store.favoriteEpisodes(source.id));
         adapter.notifyDataSetChanged();
         list.setSelection(0);
         if (shown.isEmpty()) {
@@ -633,6 +658,55 @@ public class ChannelsActivity extends Activity {
         startActivity(i);
     }
 
+    private int px(int dp) { return (int) (dp * getResources().getDisplayMetrics().density); }
+
+    private void updateDlTop() {
+        if (dlTop == null) return;
+        int n = Downloader.activeCount(this);
+        dlTop.setText(n > 0 ? getString(R.string.dl_active_n, n) : "");
+    }
+
+    /** Puts the transfer state on a card title as a second, smaller line. */
+    private void withBadge(TextView title, Channel c) {
+        String badge = Downloader.badge(ChannelsActivity.this, c.url);
+        String name = c.name == null ? "" : c.name;
+        if (badge == null) { title.setText(name); return; }
+        android.text.SpannableString sp = new android.text.SpannableString(name + "\n" + badge);
+        int start = name.length() + 1;
+        sp.setSpan(new android.text.style.AbsoluteSizeSpan(11, true), start, sp.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(getResources().getColor(R.color.accent)),
+                start, sp.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        title.setText(sp);
+    }
+
+    /**
+     * A download button on the poster itself for on-demand titles. A series is a folder of
+     * episodes, so it gets its button on its page (one tap for the whole season) instead.
+     */
+    private void addPosterDownload(android.widget.ImageButton heart, final Channel c) {
+        if (!(heart.getParent() instanceof android.widget.FrameLayout)) return;
+        if (!c.vod || c.series || c.episode) return;
+        android.widget.FrameLayout box = (android.widget.FrameLayout) heart.getParent();
+        View existing = box.findViewWithTag("dl_" + c.key());
+        if (existing != null) {
+            existing.setOnClickListener(v -> DownloadSelection.enqueue(this, java.util.Collections.singletonList(c)));
+            return;
+        }
+        ImageView dl = new ImageView(this);
+        dl.setTag("dl_" + c.key());
+        dl.setImageResource(R.drawable.ic_download);
+        dl.setBackgroundResource(R.drawable.bg_circle_dark);
+        dl.setPadding(px(10), px(10), px(10), px(10));
+        dl.setContentDescription(getString(R.string.download));
+        dl.setOnClickListener(v -> DownloadSelection.enqueue(this, java.util.Collections.singletonList(c)));
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                px(44), px(44), android.view.Gravity.TOP | android.view.Gravity.START);
+        lp.topMargin = px(2);
+        lp.leftMargin = px(2);
+        box.addView(dl, lp);
+    }
+
     private View poster(int pos, View convert, ViewGroup parent) {
         View row = convert != null ? convert : LayoutInflater.from(this).inflate(R.layout.item_catalog_poster, parent, false);
         Channel c = shown.get(pos);
@@ -648,9 +722,10 @@ public class ChannelsActivity extends Activity {
             else store.toggleFavorite(source.id, c.key());
             buildCats(); filter();
         });
-        title.setText(c.name);
+        withBadge(title, c);
         card.setAlpha(!selMode || selSet.contains(c) ? 1f : 0.55f);
         ImageLoader.get().load(c.logo, cover, tab == 1 ? R.drawable.ic_movie_home : R.drawable.ic_series_home);
+        addPosterDownload(heart, c);
         card.setOnClickListener(v -> { if (selMode) toggleSel(c, card); else if (RESUME.equals(selectedCat)) resume(c); else play(c); });
         card.setOnLongClickListener(v -> {
             selMode = true;
@@ -679,7 +754,14 @@ public class ChannelsActivity extends Activity {
             View card = v.findViewById(R.id.card);
             card.setAlpha(!selMode || selSet.contains(c) ? 1f : 0.55f);
             name.setText(c.name);
-            group.setText(c.group == null ? "" : c.group);
+            String badge = Downloader.badge(ChannelsActivity.this, c.url);
+            if (badge != null) {
+                group.setText(badge);
+                group.setTextColor(getResources().getColor(R.color.accent));
+            } else {
+                group.setText(c.group == null ? "" : c.group);
+                group.setTextColor(getResources().getColor(R.color.text_dim));
+            }
             if (store.showNumbers() && c.num > 0) {
                 num.setVisibility(View.VISIBLE);
                 num.setText(String.valueOf(c.num));
