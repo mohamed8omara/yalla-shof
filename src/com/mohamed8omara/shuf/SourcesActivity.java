@@ -46,6 +46,9 @@ public class SourcesActivity extends Activity {
             }
         });
         Ui.disclaimer(this, store, false);
+        // 0.3.0: the daily update check runs on the screen he actually lands on. When a source is
+        // about to open, HomeActivity runs it instead so the dialog is not left on a finishing screen.
+        if (store.lastSource() == null) Update.autoCheck(this);
     }
 
     @Override

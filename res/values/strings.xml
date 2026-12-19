@@ -56,7 +56,7 @@
     <string name="set_sources">إدارة المصادر</string>
     <string name="set_sources_sub">إضافة أو تعديل أو حذف مصادر التشغيل</string>
     <string name="set_about">حول التطبيق</string>
-    <string name="about_body">يلا نشوف — مشغّل Xtream وM3U\nالإصدار 0.2.9\n\nالكود المفتوح: github.com/mohamed8omara/yalla-shof\nالتطبيق مش بينجمع أي بيانات شخصية، وكل بيانات الاشتراك متخزنة مشفّرة على الجهاز بس.\n\nيلا نشوف مشغّل فقط. التطبيق لا يوفّر ولا يستضيف ولا يوزّع أي قنوات أو بثّ أو مصادر. أنت تضيف بياناتك من مزوّدك (لينك M3U أو حساب Xtream)، وأنت المسؤول عن اشتراكك وعن المحتوى الذي تشغّله. لا علاقة للتطبيق بأي سيرفر أو مزوّد.</string>
+    <string name="about_body">يلا نشوف — مشغّل Xtream وM3U\nالإصدار 0.3.0\n\nالكود المفتوح: github.com/mohamed8omara/yalla-shof\nالتطبيق مش بينجمع أي بيانات شخصية، وكل بيانات الاشتراك متخزنة مشفّرة على الجهاز بس.\n\nيلا نشوف مشغّل فقط. التطبيق لا يوفّر ولا يستضيف ولا يوزّع أي قنوات أو بثّ أو مصادر. أنت تضيف بياناتك من مزوّدك (لينك M3U أو حساب Xtream)، وأنت المسؤول عن اشتراكك وعن المحتوى الذي تشغّله. لا علاقة للتطبيق بأي سيرفر أو مزوّد.</string>
     <string name="fav_add">أضف للمفضلة</string>
     <string name="fav_remove">شيل من المفضلة</string>
     <string name="confirm_delete_source">تحذف المصدر ده؟</string>
@@ -290,4 +290,8 @@
     <string name="series_finished">خلصت السلسلة</string>
     <string name="set_autoplay">التشغيل التلقائي للحلقة التالية</string>
     <string name="set_autoplay_sub">يبدأ الحلقة اللي بعدها لوحده قبل ما تخلص</string>
+    <string name="set_update_check">تحقق من التحديثات</string>
+    <string name="set_update_sub">من إصدارات جيتهوب مباشرة</string>
+    <string name="set_update_auto">تحقق تلقائي كل يوم</string>
+    <string name="set_update_auto_sub">مرة واحدة عند فتح التطبيق، من إصدارات جيتهوب</string>
 </resources>

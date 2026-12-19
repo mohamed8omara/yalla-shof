@@ -197,6 +197,37 @@ public class SettingsActivity extends Activity {
             @Override public void onClick(View v) { Ui.disclaimer(SettingsActivity.this, store, false); }
         });
         Ui.focusLift(rowDisclaimer, 1.01f);
+
+        // 0.3.0: updates straight from the GitHub releases, the same shape as صَلِّ.
+        final Switch updAuto = findViewById(R.id.sw_update_auto);
+        updAuto.setChecked(Update.autoEnabled(this));
+        updAuto.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(android.widget.CompoundButton btn, boolean checked) {
+                Update.setAutoEnabled(SettingsActivity.this, checked);
+            }
+        });
+        View rowUpdAuto = findViewById(R.id.row_update_auto);
+        rowUpdAuto.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { updAuto.setChecked(!updAuto.isChecked()); }
+        });
+        Ui.focusLift(rowUpdAuto, 1.01f);
+
+        View rowUpd = findViewById(R.id.row_update_check);
+        rowUpd.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { Update.check(SettingsActivity.this, true); }
+        });
+        Ui.focusLift(rowUpd, 1.01f);
+        updateUpdateValue();
+    }
+
+    private void updateUpdateValue() {
+        TextView v = findViewById(R.id.value_update);
+        if (v != null) v.setText(Update.statusLine(this));
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        updateUpdateValue();
     }
 
     private void updateRetryValue(TextView v) {

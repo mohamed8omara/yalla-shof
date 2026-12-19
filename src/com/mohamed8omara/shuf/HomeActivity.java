@@ -56,6 +56,7 @@ public class HomeActivity extends Activity {
         super.onResume();
         playlist = store.loadPlaylist(source.id);
         rebuild();
+        Update.autoCheck(this);
     }
 
     // ------------------------------------------------------------------ shell
