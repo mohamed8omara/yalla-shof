@@ -24,6 +24,11 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
     private TextView empty;
     private TextView resumeRow;
     private Downloader.Job resumeTarget;
+    private boolean selMode;
+    private final java.util.LinkedHashSet<String> sel = new java.util.LinkedHashSet<>();
+    private LinearLayout selBar;
+    private LinearLayout bulkRow;
+    private TextView selCount;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -55,8 +60,68 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         head.addView(close);
         root.addView(head);
 
+        // selection mode: long-press any row to pick several and act on all of them
+        selBar = new LinearLayout(this);
+        selBar.setOrientation(LinearLayout.VERTICAL);
+        selBar.setBackgroundResource(R.drawable.bg_card);
+        selBar.setPadding(dp(10), dp(8), dp(10), dp(8));
+        selBar.setVisibility(View.GONE);
+        LinearLayout selTop = new LinearLayout(this);
+        selTop.setOrientation(LinearLayout.HORIZONTAL);
+        selTop.setGravity(Gravity.CENTER_VERTICAL);
+        TextView selExit = new TextView(this);
+        selExit.setText("\u2715");
+        selExit.setTextColor(getResources().getColor(R.color.accent));
+        selExit.setTextSize(18);
+        selExit.setPadding(dp(8), dp(2), dp(8), dp(2));
+        selExit.setContentDescription(getString(R.string.dl_sel_exit));
+        selExit.setOnClickListener(v -> exitSelect());
+        selTop.addView(selExit);
+        selCount = new TextView(this);
+        selCount.setTextColor(getResources().getColor(R.color.text));
+        selCount.setTextSize(15);
+        selCount.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        selTop.addView(selCount);
+        TextView all = new TextView(this);
+        all.setText(R.string.dl_select_all);
+        all.setTextColor(getResources().getColor(R.color.accent));
+        all.setTextSize(14);
+        all.setPadding(dp(8), dp(4), dp(8), dp(4));
+        all.setOnClickListener(v -> {
+            sel.clear();
+            for (Downloader.Job j : dl.visibleJobs()) sel.add(j.id);
+            refreshSel();
+        });
+        selTop.addView(all);
+        selBar.addView(selTop);
+
+        LinearLayout selActions = new LinearLayout(this);
+        selActions.setOrientation(LinearLayout.HORIZONTAL);
+        selActions.setPadding(0, dp(6), 0, 0);
+        selActions.addView(selAction(R.string.delete, v -> {
+            List<String> ids = new ArrayList<>(sel);
+            for (String id : ids) dl.removeAny(id);
+            Ui.toast(this, getString(R.string.dl_delete_n, Ui.arabic(String.valueOf(ids.size()))));
+            exitSelect();
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        selActions.addView(selAction(R.string.dl_pause, v -> {
+            for (String id : new ArrayList<>(sel)) dl.pause(id);
+            exitSelect();
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        selActions.addView(selAction(R.string.cancel, v -> {
+            for (String id : new ArrayList<>(sel)) dl.cancel(id);
+            exitSelect();
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        selActions.addView(selAction(R.string.retry, v -> {
+            for (String id : new ArrayList<>(sel)) dl.retry(id);
+            exitSelect();
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        selBar.addView(selActions);
+        root.addView(selBar);
+
         // the whole queue in one tap: stop everything, carry on, or tidy the finished rows away
         LinearLayout bulk = new LinearLayout(this);
+        bulkRow = bulk;
         bulk.setOrientation(LinearLayout.HORIZONTAL);
         bulk.setPadding(0, dp(6), 0, dp(6));
         bulk.addView(bulkButton(R.string.dl_pause_all, new View.OnClickListener() {
@@ -134,12 +199,29 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
             lp.bottomMargin = dp(8);
             row.setLayoutParams(lp);
 
+            LinearLayout top = new LinearLayout(DownloadsActivity.this);
+            top.setOrientation(LinearLayout.HORIZONTAL);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            if (selMode) {
+                TextView tick = new TextView(DownloadsActivity.this);
+                tick.setText("\u2713");
+                tick.setTextSize(14);
+                tick.setGravity(Gravity.CENTER);
+                tick.setBackgroundResource(R.drawable.bg_circle_dark);
+                tick.setTextColor(getResources().getColor(sel.contains(j.id) ? R.color.accent : R.color.text_dim));
+                tick.setAlpha(sel.contains(j.id) ? 1f : 0.35f);
+                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(22), dp(22));
+                tp.setMarginEnd(dp(8));
+                top.addView(tick, tp);
+            }
             TextView name = new TextView(DownloadsActivity.this);
+            name.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             name.setText(j.name);
             name.setTextColor(getResources().getColor(R.color.text));
             name.setTextSize(14);
             name.setMaxLines(2);
-            row.addView(name);
+            top.addView(name);
+            row.addView(top);
 
             TextView st = new TextView(DownloadsActivity.this);
             st.setText(stateText(j) + sizeText(j));
@@ -157,10 +239,64 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
             }
 
             row.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { actions(j); }
+                @Override public void onClick(View v) {
+                    if (selMode) {
+                        if (!sel.remove(j.id)) sel.add(j.id);
+                        refreshSel();
+                    } else actions(j);
+                }
+            });
+            row.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View v) {
+                    if (!selMode) { enterSelect(j.id); return true; }
+                    if (!sel.remove(j.id)) sel.add(j.id);
+                    refreshSel();
+                    return true;
+                }
             });
             return row;
         }
+    }
+
+    private TextView selAction(int text, View.OnClickListener click) {
+        TextView b = new TextView(this);
+        b.setText(text);
+        b.setTextColor(getResources().getColor(R.color.accent));
+        b.setTextSize(13);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(2), dp(8), dp(2), dp(8));
+        b.setBackgroundResource(R.drawable.bg_home_action);
+        b.setOnClickListener(click);
+        return b;
+    }
+
+    private void enterSelect(String id) {
+        selMode = true;
+        sel.clear();
+        if (id != null) sel.add(id);
+        refreshSel();
+    }
+
+    private void exitSelect() {
+        selMode = false;
+        sel.clear();
+        refreshSel();
+    }
+
+    private void refreshSel() {
+        if (selBar != null) selBar.setVisibility(selMode ? View.VISIBLE : View.GONE);
+        // the queue-wide buttons step aside while a selection is being made
+        if (bulkRow != null) bulkRow.setVisibility(selMode ? View.GONE : View.VISIBLE);
+        if (resumeRow != null && selMode) resumeRow.setVisibility(View.GONE);
+        if (selCount != null) selCount.setText(getString(R.string.dl_selected_n,
+                Ui.arabic(String.valueOf(sel.size()))));
+        if (empty != null) empty.setText(selMode ? R.string.dl_sel_hint : R.string.downloads_empty);
+        if (adapter != null) adapter.notifyDataSetChanged();
+    }
+
+    @Override public void onBackPressed() {
+        if (selMode) { exitSelect(); return; }
+        super.onBackPressed();
     }
 
     /** The job worth continuing: a paused one, or the last one that failed. */
@@ -190,10 +326,8 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
             case Downloader.PAUSED: return q + pct(j) + " · " + getString(j.pauseRequested ? R.string.dl_paused_user : R.string.dl_waiting);
             case Downloader.QUEUED: return q + getString(R.string.dl_queued)
                     + (j.blocked == null ? "" : " · " + j.blocked);
-            case Downloader.DONE: return q + getString(R.string.dl_done) + " · "
-                    + (j.publishedName == null ? j.file.getName() : j.publishedName)
-                    + (j.note == null ? "" : " · " + j.note)
-                    + (j.chain == null ? "" : " · " + lastHop(j.chain));
+            case Downloader.DONE: return q + getString(R.string.dl_done)
+                    + (j.note == null ? "" : " · " + j.note);
             case Downloader.FAILED: return q + getString(R.string.dl_failed) + " — " + j.error;
             case Downloader.CANCELED: return q + getString(R.string.dl_canceled);
             default: return q + getString(R.string.dl_queued);
@@ -222,12 +356,17 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
 
     /** « · 12.3 من 45.6 ميجا» while a transfer is running, so the row is not just a percentage. */
     private String sizeText(Downloader.Job j) {
-        if (j.state != Downloader.RUNNING && j.state != Downloader.PAUSED) return "";
+        if (j.state == Downloader.DONE) {
+            long len = j.file != null && j.file.isFile() ? j.file.length() : 0;
+            if (len <= 0) len = j.bytes;      // a finished file may already be moved into the user's folder
+            return len > 0 ? " · " + mb(len) : "";
+        }
+        if (j.state != Downloader.RUNNING && j.state != Downloader.PAUSED && j.state != Downloader.QUEUED) return "";
         StringBuilder out = new StringBuilder();
         if (j.hls) {
-            // a playlist is counted in parts: "الجزء 3 من 20" is the honest number
+            // a playlist is counted in parts, and the count starts at one: "الجزء 1 من 20"
             if (j.total > 0) out.append(" · ").append(getString(R.string.dl_segments,
-                    Math.max(0, j.done), Math.max(0, j.total)));
+                    partNo(j), Math.max(0, j.total)));
             if (j.bytes > 0) out.append(" · ").append(mb(j.bytes));
         } else if (j.total > 0 && j.total >= j.bytes) {
             out.append(" · ").append(mb(j.bytes)).append(" ").append(getString(R.string.dl_of)).append(" ").append(mb(j.total));
@@ -248,6 +387,14 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         long s = Math.max(0, seconds);
         if (s >= 3600) return String.format(java.util.Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
         return String.format(java.util.Locale.ROOT, "%d:%02d", s / 60, s % 60);
+    }
+
+    /** Which part is being fetched right now, counting from one. */
+    private int partNo(Downloader.Job j) {
+        int total = (int) Math.max(0, j.total);
+        int n = (int) j.done + (j.state == Downloader.RUNNING ? 1 : 0);
+        if (total > 0) n = Math.min(total, n);
+        return Math.max(1, n);
     }
 
     private String mb(long bytes) {

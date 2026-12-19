@@ -510,6 +510,31 @@ public final class Downloader {
         return n;
     }
 
+    /**
+     * Take a job out of the queue and delete what it wrote, whatever state it is in: the row
+     * leaves the list at once, and a transfer the worker is inside closes itself.
+     */
+    public void removeAny(String id) {
+        Job found = null;
+        for (Job j : jobs) if (j.id.equals(id)) found = j;
+        if (found == null) return;
+        boolean wasMoving = found.state == RUNNING || transferring == found;
+        found.cancelRequested = true;
+        found.pauseRequested = false;
+        found.hidden = true;
+        found.state = CANCELED;
+        if (!wasMoving) {
+            if (found.file != null) {
+                deleteQuietly(found.file);
+                deleteQuietly(new File(found.file.getAbsolutePath() + ".part"));
+                deleteQuietly(new File(found.file.getAbsolutePath() + ".idx"));
+            }
+            jobs.remove(found);
+        }
+        notifyChanged();
+        save();
+    }
+
     public void remove(String id) {
         for (int i = 0; i < jobs.size(); i++) {
             Job j = jobs.get(i);
@@ -628,6 +653,7 @@ public final class Downloader {
             endTransfer();
             if (j.cancelRequested) {
                 jobs.remove(j);
+                deleteQuietly(j.file);
                 deleteQuietly(new File(j.file.getAbsolutePath() + ".part"));
                 deleteQuietly(new File(j.file.getAbsolutePath() + ".idx"));
                 save();
