@@ -105,11 +105,14 @@ public class ChannelsActivity extends Activity {
         ((TextView) findViewById(R.id.source_name)).setText(tab == 2 ? getString(R.string.home_fav)
                 : posterMode() ? getString(tab == 1 ? R.string.home_movies : R.string.home_series) : source.name);
         if (posterMode()) {
-            findViewById(R.id.preview_box).setVisibility(View.GONE);
-            findViewById(R.id.catalog_search_row).setVisibility(View.GONE);
+            // a layout variant (the TV one) may not carry every view: never assume one exists
+            hide(R.id.preview_box);
+            hide(R.id.catalog_search_row);
             android.widget.ImageButton action = findViewById(R.id.btn_settings);
-            action.setImageResource(R.drawable.ic_search);
-            action.setContentDescription(getString(R.string.search));
+            if (action != null) {
+                action.setImageResource(R.drawable.ic_search);
+                action.setContentDescription(getString(R.string.search));
+            }
         }
         list = findViewById(R.id.channels);
         buildBottomNav();
@@ -185,10 +188,12 @@ public class ChannelsActivity extends Activity {
         dlListener = () -> runOnUiThread(this::updateDlTop);
         Downloader.get(this).addListener(dlListener);
         updateDlTop();
-        findViewById(R.id.sel_close).setOnClickListener(new View.OnClickListener() {
+        View selClose = findViewById(R.id.sel_close);
+        if (selClose != null) selClose.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { exitSelect(); }
         });
-        findViewById(R.id.sel_fav).setOnClickListener(new View.OnClickListener() {
+        View selFav = findViewById(R.id.sel_fav);
+        if (selFav != null) selFav.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 java.util.List<Channel> ordinary = new java.util.ArrayList<>(), episodeItems = new java.util.ArrayList<>();
                 for (Channel c : selSet) (c.episode ? episodeItems : ordinary).add(c);
@@ -198,7 +203,8 @@ public class ChannelsActivity extends Activity {
                 exitSelect(); filter();
             }
         });
-        findViewById(R.id.sel_dl).setOnClickListener(new View.OnClickListener() {
+        View selDl = findViewById(R.id.sel_dl);
+        if (selDl != null) selDl.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 DownloadSelection.enqueue(ChannelsActivity.this, selSet);
                 exitSelect();
@@ -211,7 +217,7 @@ public class ChannelsActivity extends Activity {
             @Override public void onClick(View v) { load(true); }
         });
         btnReload = findViewById(R.id.btn_reload);
-        btnReload.setOnClickListener(new View.OnClickListener() {
+        if (btnReload != null) btnReload.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { reloadPlaylist(); }
         });
         findViewById(R.id.btn_settings).setOnClickListener(new View.OnClickListener() {
@@ -224,11 +230,13 @@ public class ChannelsActivity extends Activity {
                 }
             }
         });
-        previewPlay.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { if (previewChannel != null) play(previewChannel); }
-        });
-        Ui.focusLift(previewPlay, 1.04f);
-        previewBox.setOnClickListener(new View.OnClickListener() {
+        if (previewPlay != null) {
+            previewPlay.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { if (previewChannel != null) play(previewChannel); }
+            });
+            Ui.focusLift(previewPlay, 1.04f);
+        }
+        if (previewBox != null) previewBox.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (previewChannel == null) return;
                 if (!previewStarted) {
@@ -241,7 +249,7 @@ public class ChannelsActivity extends Activity {
 
         previewPlayer = new ExoPlayer.Builder(this).setMediaSourceFactory(Downloader.mediaSources(this)).build();
         previewPlayer.setVolume(0f);
-        previewPlayer.setVideoSurfaceView(previewSurface);
+        if (previewSurface != null) previewPlayer.setVideoSurfaceView(previewSurface);
 
         if (getIntent().getBooleanExtra(EXTRA_RELOAD, false)) reloadPlaylist(); else load(false);
     }
@@ -277,9 +285,11 @@ public class ChannelsActivity extends Activity {
         if (loading) return;
         pendingScroll = list.getFirstVisiblePosition();
         loading = true;
-        btnReload.setEnabled(false);
-        android.view.animation.Animation spin = android.view.animation.AnimationUtils.loadAnimation(this, R.anim.spin);
-        btnReload.startAnimation(spin);
+        if (btnReload != null) {
+            btnReload.setEnabled(false);
+            android.view.animation.Animation spin = android.view.animation.AnimationUtils.loadAnimation(this, R.anim.spin);
+            btnReload.startAnimation(spin);
+        }
         status.setVisibility(View.VISIBLE);
         status.setText(R.string.reloading);
         load(true);
@@ -432,6 +442,16 @@ public class ChannelsActivity extends Activity {
 
     private boolean posterMode() { return tab == 1 || tab == 2 || tab == 3; }
 
+    /** Hides a view if this layout variant has it; a missing view is not an error. */
+    private void hide(int id) {
+        View v = findViewById(id);
+        if (v != null) v.setVisibility(View.GONE);
+    }
+
+    private static void visibility(View v, int value) {
+        if (v != null) v.setVisibility(value);
+    }
+
     private void buildCats() {
         if (pendingCat != null) {
             selectedCat = pendingCat;
@@ -550,17 +570,17 @@ public class ChannelsActivity extends Activity {
         if (c == previewChannel) return;
         previewChannel = c;
         if (c == null) {
-            previewTitle.setText(getString(R.string.pick_channel));
-            previewPlay.setVisibility(View.GONE);
-            epgNow.setText("");
-            epgNext.setText("");
+            if (previewTitle != null) previewTitle.setText(getString(R.string.pick_channel));
+            visibility(previewPlay, View.GONE);
+            if (epgNow != null) epgNow.setText("");
+            if (epgNext != null) epgNext.setText("");
             stopPreview();
             return;
         }
-        previewTitle.setText(c.name);
-        previewPlay.setVisibility(View.VISIBLE);
-        epgNow.setText("");
-        epgNext.setText("");
+        if (previewTitle != null) previewTitle.setText(c.name);
+        visibility(previewPlay, View.VISIBLE);
+        if (epgNow != null) epgNow.setText("");
+        if (epgNext != null) epgNext.setText("");
         previewStarted = false;
         stopPreview();
         if (pendingPreview != null) handler.removeCallbacks(pendingPreview);
@@ -571,7 +591,7 @@ public class ChannelsActivity extends Activity {
         previewStarted = false;
         if (previewPlayer != null) { previewPlayer.stop(); previewPlayer.clearMediaItems(); }
         Downloader.releasePlayback(this);
-        if (previewPlay != null) previewPlay.setVisibility(previewChannel == null ? View.GONE : View.VISIBLE);
+        visibility(previewPlay, previewChannel == null ? View.GONE : View.VISIBLE);
     }
 
     @Override public void onBackPressed() {
@@ -582,7 +602,7 @@ public class ChannelsActivity extends Activity {
     private void startPreview(Channel c) {
         if (previewPlayer == null || c == null || !visible) return;
         previewStarted = true;
-        previewPlay.setVisibility(View.GONE);
+        visibility(previewPlay, View.GONE);
         Downloader.claimPlayback(this);
         startPreviewWhenReady(c);
     }
@@ -602,8 +622,8 @@ public class ChannelsActivity extends Activity {
 
     private void fetchEpg(final Channel c) {
         if (!source.isXtream() || c.vod || c.id == null) {
-            epgNow.setText("");
-            epgNext.setText("");
+            if (epgNow != null) epgNow.setText("");
+            if (epgNext != null) epgNext.setText("");
             return;
         }
         String[] cached = epgCache.get(c.id);
@@ -630,6 +650,7 @@ public class ChannelsActivity extends Activity {
     }
 
     private void showEpg(String[] e) {
+        if (epgNow == null || epgNext == null) return;
         if (e == null || e.length == 0) {
             epgNow.setText("");
             epgNext.setText("");

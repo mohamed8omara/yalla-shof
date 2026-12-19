@@ -38,6 +38,8 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(getResources().getColor(R.color.bg));
+        // the queue is Arabic-first: force RTL from the code, not from the device locale
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.setPadding(dp(14), dp(14), dp(14), dp(14));
 
         LinearLayout head = new LinearLayout(this);
@@ -194,6 +196,7 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
             row.setOrientation(LinearLayout.VERTICAL);
             row.setBackgroundResource(R.drawable.bg_card);
             row.setPadding(dp(12), dp(10), dp(12), dp(10));
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.bottomMargin = dp(8);

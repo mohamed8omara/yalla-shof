@@ -38,6 +38,17 @@
             android:ellipsize="end" />
 
         <ImageButton
+            android:id="@+id/btn_rail"
+            android:layout_width="@dimen/player_btn"
+            android:layout_height="@dimen/player_btn"
+            android:background="@drawable/bg_button_secondary"
+            android:src="@drawable/ic_rail"
+            android:contentDescription="@string/rail_hide"
+            android:padding="10dp"
+            android:layout_marginEnd="8dp"
+            android:visibility="gone" />
+
+        <ImageButton
             android:id="@+id/btn_refresh"
             android:layout_width="@dimen/player_btn"
             android:layout_height="@dimen/player_btn"
@@ -117,6 +128,104 @@
             android:paddingStart="@dimen/chip_pad_h"
             android:paddingEnd="@dimen/chip_pad_h"
             android:text="@string/tab_fav"
+            android:textColor="@color/text"
+            android:textSize="@dimen/text_small"
+            android:focusable="true" />
+    </LinearLayout>
+
+    <!-- search-all + reload the playlist: the same row the phone layout has, sized for the TV -->
+    <LinearLayout
+        android:id="@+id/catalog_search_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/btn_search"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="48dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/bg_field"
+            android:drawableStart="@drawable/ic_search"
+            android:drawablePadding="8dp"
+            android:gravity="center_vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:focusable="true"
+            android:text="@string/search_all_hint"
+            android:textColor="@color/text_dim"
+            android:textSize="@dimen/text_body" />
+
+        <ImageButton
+            android:id="@+id/btn_reload"
+            android:layout_width="@dimen/player_btn"
+            android:layout_height="@dimen/player_btn"
+            android:background="@drawable/bg_circle_dark"
+            android:src="@drawable/ic_refresh2"
+            android:contentDescription="@string/reload_playlist"
+            android:padding="11dp" />
+    </LinearLayout>
+
+    <!-- multi-select bar: hidden until a row is long-pressed -->
+    <LinearLayout
+        android:id="@+id/sel_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_card"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="10dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/sel_count"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/text"
+            android:textSize="@dimen/text_body" />
+
+        <TextView
+            android:id="@+id/sel_fav"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_pill_dark"
+            android:gravity="center"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/fav_add_many"
+            android:textColor="@color/text"
+            android:textSize="@dimen/text_small"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/sel_dl"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/bg_pill_dark"
+            android:gravity="center"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/download"
+            android:textColor="@color/text"
+            android:textSize="@dimen/text_small"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/sel_close"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/bg_pill_dark"
+            android:gravity="center"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/close"
             android:textColor="@color/text"
             android:textSize="@dimen/text_small"
             android:focusable="true" />
