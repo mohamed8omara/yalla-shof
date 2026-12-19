@@ -425,6 +425,13 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         return new java.io.File(j.file.getAbsolutePath() + ".part");
     }
 
+    /** What can be previewed right now: the document being written, or the old part file. */
+    private String previewUri(Downloader.Job j) {
+        if (j.safUri != null) return j.safUri;
+        java.io.File part = partOf(j);
+        return part.isFile() && part.length() > 0 ? android.net.Uri.fromFile(part).toString() : null;
+    }
+
     private void playUri(String uri, String name) {
         android.content.Intent i = new android.content.Intent(this, PlayerActivity.class);
         i.putExtra("url", uri);
@@ -458,9 +465,8 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
                         else if (pick.equals(getString(R.string.dl_pause))) dl.pause(j.id);
                         else if (pick.equals(getString(R.string.dl_resume))) dl.resume(j.id);
                         else if (pick.equals(getString(R.string.dl_preview))) {
-                            java.io.File part = partOf(j);
-                            if (part.isFile() && part.length() > 0)
-                                playUri(android.net.Uri.fromFile(part).toString(), j.name);
+                            String uri = previewUri(j);
+                            if (uri != null) playUri(uri, j.name);
                             else Ui.toast(DownloadsActivity.this, getString(R.string.dl_preview_none));
                         }
                         else if (pick.equals(getString(R.string.cancel))) dl.cancel(j.id);

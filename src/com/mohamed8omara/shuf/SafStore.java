@@ -191,4 +191,99 @@ public final class SafStore {
             return null;
         }
     }
+
+    /**
+     * Creates the document a running download writes into, inside the folder the user picked
+     * (or its films/series subfolder). The file is visible in the phone's file manager from
+     * the first byte, which is the whole point: no hidden temporary copy.
+     */
+    public static Uri createFile(Context ctx, String fileName, String mime, String subfolder) {
+        Uri tree = tree(ctx);
+        if (tree == null) return null;
+        Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+        if (subfolder != null && !subfolder.isEmpty()) {
+            Uri dir = find(ctx, subfolder);
+            if (dir == null) {
+                try {
+                    dir = DocumentsContract.createDocument(ctx.getContentResolver(), parent,
+                            DocumentsContract.Document.MIME_TYPE_DIR, subfolder);
+                } catch (Exception ignored) { }
+            }
+            if (dir != null) parent = dir;
+        }
+        try {
+            return DocumentsContract.createDocument(ctx.getContentResolver(), parent,
+                    mime == null || mime.isEmpty() ? "application/octet-stream" : mime, fileName);
+        } catch (SecurityException e) {
+            clear(ctx);
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Appends to a document without truncating it: how a resumed download carries on. */
+    public static java.io.OutputStream openAppend(Context ctx, Uri doc) {
+        try {
+            return ctx.getContentResolver().openOutputStream(doc, "wa");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Bytes already in the document, or -1 when it is gone or unreadable. */
+    public static long size(Context ctx, Uri doc) {
+        if (doc == null) return -1;
+        try (android.database.Cursor c = ctx.getContentResolver().query(doc,
+                new String[]{DocumentsContract.Document.COLUMN_SIZE}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) return c.getLong(0);
+        } catch (Exception ignored) { }
+        return -1;
+    }
+
+    public static Uri rename(Context ctx, Uri doc, String newName) {
+        try {
+            return DocumentsContract.renameDocument(ctx.getContentResolver(), doc, newName);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static void delete(Context ctx, Uri doc) {
+        if (doc == null) return;
+        try { DocumentsContract.deleteDocument(ctx.getContentResolver(), doc); } catch (Exception ignored) { }
+    }
+
+    /**
+     * Removes every leftover document with this name (and the " (1)", " (2)" copies a provider
+     * makes when a name is taken), so a restarted download never piles up stray part files.
+     */
+    public static void deleteStale(Context ctx, String fileName, String subfolder) {
+        Uri tree = tree(ctx);
+        if (tree == null || fileName == null) return;
+        Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+        if (subfolder != null && !subfolder.isEmpty()) {
+            Uri dir = find(ctx, subfolder);
+            if (dir != null) parent = dir;
+        }
+        String base = fileName.replaceAll("\\([0-9]+\\)", "").trim();
+        String stem = base.endsWith(".part") ? base.substring(0, base.length() - 5) : base;
+        try {
+            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree,
+                    DocumentsContract.getDocumentId(parent));
+            try (android.database.Cursor c = ctx.getContentResolver().query(children, new String[]{
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+                while (c != null && c.moveToNext()) {
+                    String name = c.getString(1);
+                    if (name == null) continue;
+                    String clean = name.replaceAll("\\([0-9]+\\)", "").trim();
+                    if (clean.equals(base) || (clean.startsWith(stem) && clean.endsWith(".part"))) {
+                        Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
+                        try { DocumentsContract.deleteDocument(ctx.getContentResolver(), doc); } catch (Exception ignored) { }
+                    }
+                }
+            }
+        } catch (Exception ignored) { }
+    }
 }

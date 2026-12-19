@@ -106,6 +106,8 @@ public final class Downloader {
         public boolean hls;
         /** Cancelled by the user: out of the list at once, the worker still has to let go of it. */
         public volatile boolean hidden;
+        /** The document in the user's own folder this download is writing into. */
+        public String safUri;
         /** Bytes written so far (for both kinds of job) and the measured speed. */
         public volatile long bytes;
         public volatile long speedBps;
@@ -198,7 +200,7 @@ public final class Downloader {
     }
 
     /** How many finished jobs are kept in the saved history. */
-    private static final int MAX_SAVED = 50;
+    private static final int MAX_SAVED = 500;
 
     private void save() {
         while (jobs.size() > MAX_SAVED) {
@@ -225,19 +227,35 @@ public final class Downloader {
                 .append("\"total\":").append(j.total).append(',')
                 .append("\"mime\":").append(Json.quote(j.mime)).append(',')
                 .append("\"folder\":").append(Json.quote(j.folder)).append(',')
+                .append("\"saf\":").append(Json.quote(j.safUri)).append(',')
                 .append("\"published\":").append(Json.quote(j.publishedName)).append(',')
                 .append("\"publishedUri\":").append(Json.quote(j.publishedUri))
                 .append('}');
         }
         b.append(']');
-        queuePrefs().edit().putString(QUEUE_KEY, b.toString()).apply();
+        // commit, not apply: a killed process must not take the queue with it
+        String prev = queuePrefs().getString(QUEUE_KEY, null);
+        android.content.SharedPreferences.Editor edit = queuePrefs().edit().putString(QUEUE_KEY, b.toString());
+        if (prev != null) edit.putString(QUEUE_KEY + "_prev", prev);
+        edit.commit();
     }
 
     private void load() {
         String raw = queuePrefs().getString(QUEUE_KEY, null);
         if (raw == null) return;
-        List<Object> arr = Json.asArray(Json.parse(raw));
-        if (arr == null) return;
+        List<Object> arr = null;
+        try {
+            // strict: a half-written queue file must not be read as a shorter history
+            arr = Json.asArray(Json.parseComplete(raw));
+        } catch (Exception e) {
+            String backup = queuePrefs().getString(QUEUE_KEY + "_prev", null);
+            try { if (backup != null) arr = Json.asArray(Json.parseComplete(backup)); } catch (Exception ignored) { }
+            if (arr == null) {
+                // nothing usable: keep every part file, do not clean, and say so in the log
+                android.util.Log.w("ShufDl", "queue file unreadable, keeping files on disk");
+                return;
+            }
+        }
         for (Object o : arr) {
             Map<String, Object> m = Json.asObject(o);
             if (m == null) continue;
@@ -253,6 +271,7 @@ public final class Downloader {
             j.folder = Json.str(m, "folder");
             j.done = (long) Json.num(m, "done", 0);
             j.total = (long) Json.num(m, "total", 0);
+            j.safUri = Json.str(m, "saf");
             j.publishedName = Json.str(m, "published");
             j.publishedUri = Json.str(m, "publishedUri");
             int state = (int) Json.num(m, "state", QUEUED);
@@ -524,6 +543,7 @@ public final class Downloader {
         found.hidden = true;
         found.state = CANCELED;
         if (!wasMoving) {
+            if (found.safUri != null) SafStore.delete(ctx, android.net.Uri.parse(found.safUri));
             if (found.file != null) {
                 deleteQuietly(found.file);
                 deleteQuietly(new File(found.file.getAbsolutePath() + ".part"));
@@ -658,6 +678,7 @@ public final class Downloader {
             endTransfer();
             if (j.cancelRequested) {
                 jobs.remove(j);
+                if (j.safUri != null) SafStore.delete(ctx, android.net.Uri.parse(j.safUri));
                 deleteQuietly(j.file);
                 deleteQuietly(new File(j.file.getAbsolutePath() + ".part"));
                 deleteQuietly(new File(j.file.getAbsolutePath() + ".idx"));
@@ -985,33 +1006,67 @@ public final class Downloader {
         boolean fmp4 = initUrl != null;
         j.file = new File(j.file.getParentFile(), baseName(j.file.getName()) + (fmp4 ? ".mp4" : ".ts"));
         j.mime = fmp4 ? "video/mp4" : "video/mp2t";
-        File part = new File(j.file.getAbsolutePath() + ".part");
-        File index = new File(j.file.getAbsolutePath() + ".idx");
         int extra = fmp4 ? 1 : 0;
         int start = 0;
         long offset = 0;
-        if (part.isFile() && index.isFile()) {
+
+        // The download is written into the folder the user picked, in a visible file that keeps
+        // its .part name until it is whole. Nothing is copied at the end, so a long download
+        // cannot fail on the copy, and the file is in the phone's file manager from the start.
+        String partName = baseName(j.file.getName()) + ".part";
+        File index = new File(j.file.getAbsolutePath() + ".idx");
+        if (index.isFile()) {
             String[] saved = readSmall(index).trim().split(" ");
             if (saved.length == 2) { start = (int) parseLong(saved[0]); offset = parseLong(saved[1]); }
         }
-        if (start < 0 || start > segments.size() || offset < 0 || !part.isFile()) { start = 0; offset = 0; }
-        if (start == 0) part.delete();
+        if (start < 0 || start > segments.size() || offset < 0) { start = 0; offset = 0; }
+        android.net.Uri doc = j.safUri == null ? null : android.net.Uri.parse(j.safUri);
+        long have = doc == null ? -1 : SafStore.size(ctx, doc);
+        if (doc == null) {
+            SafStore.deleteStale(ctx, partName, j.folder);
+            doc = SafStore.createFile(ctx, partName, "application/octet-stream", j.folder);
+            if (doc == null) throw new Stop(ctx.getString(R.string.dl_folder_missing));
+            j.safUri = doc.toString();
+            save();
+            have = 0;
+            start = 0;
+            offset = 0;
+        } else if (have >= 0) {
+            // the provider says how big the file is: it has to agree with the index
+            if (offset != have) { start = 0; offset = 0; }
+        } else {
+            // no size reported (some providers only fill it in on reopen): the index written
+            // after each flush is the truth, and appending from there carries on where it stopped
+            have = offset;
+        }
+        if (start == 0) {
+            SafStore.delete(ctx, doc);
+            SafStore.deleteStale(ctx, partName, j.folder);
+            doc = SafStore.createFile(ctx, partName, "application/octet-stream", j.folder);
+            if (doc == null) throw new Stop(ctx.getString(R.string.dl_folder_missing));
+            j.safUri = doc.toString();
+            save();
+            have = 0;
+        }
         j.total = segments.size() + extra;
         j.done = start + extra;
         java.util.Map<String, byte[]> keyCache = new java.util.HashMap<>();
         long written = 0;
-        try (RandomAccessFile out = new RandomAccessFile(part, "rw")) {
-            if (start == 0) {
-                out.setLength(0);
-                if (fmp4) { out.write(fetchBytes(initUrl, j)); writeSmall(index, "0 " + out.length()); }
-            } else {
-                out.seek(offset);
+        java.io.OutputStream out = SafStore.openAppend(ctx, doc);
+        if (out == null) throw new Stop(ctx.getString(R.string.dl_folder_missing));
+        try {
+            if (start == 0 && fmp4) {
+                byte[] init = fetchBytes(initUrl, j);
+                out.write(init);
+                written += init.length;
+                writeSmall(index, "0 " + (have + written));
             }
             for (int i = start; i < segments.size(); i++) {
                 if (j.cancelRequested) { j.state = CANCELED; return false; }
                 if (j.pauseRequested) { j.state = PAUSED; return false; }
                 if (watching()) { j.state = PAUSED; return true; }
                 byte[] data = fetchBytes(segments.get(i), j);
+                if (data.length == 0) throw new IOException(ctx.getString(R.string.dl_incomplete));
                 String uri = keys.get(i);
                 if (uri != null) {
                     byte[] key = keyCache.get(uri);
@@ -1022,41 +1077,37 @@ public final class Downloader {
                 requireSpace(data.length);
                 out.write(data);
                 written += data.length;
-                j.bytes = written;
+                j.bytes = have + written;
                 sampleSpeed(j);
                 j.done = i + 1 + extra;
-                writeSmall(index, (i + 1) + " " + out.length());
+                if ((i & 15) == 0) {
+                    out.flush();
+                    writeSmall(index, (i + 1) + " " + (have + written));
+                }
                 notifyChanged();
                 notifyProgress(j);
             }
+            out.flush();
+        } finally {
+            try { out.close(); } catch (Exception ignored) { }
         }
-        if (part.length() != written) throw new IOException(ctx.getString(R.string.dl_size_mismatch));
+
+        // what landed in the folder has to be exactly the parts that were fetched
+        long size = SafStore.size(ctx, doc);
+        // only compare when the provider reports the size: some do not until the document is
+        // reopened, and a guess must never fail a download that finished
+        if (size >= 0 && size != have + written) throw new IOException(ctx.getString(R.string.dl_size_mismatch));
+        if (j.done < j.total) throw new IOException(ctx.getString(R.string.dl_incomplete));
         j.attempts = 0;
-        if (!fmp4) {
-            // a joined transport stream is not playable everywhere: offer the same tracks as MP4
-            File mp4 = new File(j.file.getParentFile(), baseName(j.file.getName()) + ".mp4");
-            File temp = new File(j.file.getParentFile(), baseName(j.file.getName()) + ".mp4.part");
-            j.state = RUNNING;
-            notifyChanged();
-            if (remuxToMp4(part, temp)) {
-                part.delete();
-                j.file = mp4;
-                j.mime = "video/mp4";
-                publish(j, temp);
-                return false;
-            }
-            // the platform muxer refuses some codecs; ffmpeg carries them
-            if (ffmpegRemux(part, temp) && temp.length() > part.length() / 2) {
-                part.delete();
-                j.file = mp4;
-                j.mime = "video/mp4";
-                publish(j, temp);
-                return false;
-            }
-            temp.delete();
-            j.note = ctx.getString(R.string.dl_mp4_failed);
-        }
-        publish(j, part);
+        index.delete();
+        String finalName = j.file.getName();
+        android.net.Uri renamed = SafStore.rename(ctx, doc, finalName);
+        j.publishedName = finalName;
+        j.publishedUri = (renamed != null ? renamed : doc).toString();
+        j.safUri = null;
+        j.state = DONE;
+        save();
+        notifyChanged();
         return false;
     }
 
