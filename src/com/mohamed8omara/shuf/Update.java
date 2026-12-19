@@ -91,15 +91,12 @@ public final class Update {
             r.notes = notes == null ? "" : notes.trim();
             List<Object> assets = Json.asArray(o.get("assets"));
             if (assets != null) {
-                Pattern p = Pattern.compile("-([0-9]+)(?:-arm64|-v7a)?\\.apk$");
                 for (Object item : assets) {
                     Map<String, Object> a = Json.asObject(item);
                     if (a == null) continue;
                     String n = Json.str(a, "name");
                     if (n == null) continue;
-                    Matcher m = p.matcher(n);
-                    if (!m.find()) continue;
-                    int code = Integer.parseInt(m.group(1));
+                    int code = codeOf(n);
                     if (code > r.code) {
                         r.code = code;
                         r.url = Json.str(a, "browser_download_url");
@@ -112,6 +109,27 @@ public final class Update {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /**
+     * The versionCode carried in an APK asset name: the last all-digit dash-separated token.
+     * shuf-0.3.0-30-arm64.apk → 30 · shuf-0.3.0-30.apk → 30 · shuf-0.3.0-arm64.apk → 0 (no code).
+     */
+    static int codeOf(String name) {
+        if (name == null) return 0;
+        String lower = name.toLowerCase(Locale.US);
+        if (!lower.endsWith(".apk")) return 0;
+        String[] parts = lower.substring(0, lower.length() - 4).split("[-_]");
+        for (int i = parts.length - 1; i >= 0; i--) {
+            String part = parts[i];
+            if (part.isEmpty() || part.length() > 6) continue;
+            boolean digits = true;
+            for (int j = 0; j < part.length(); j++) {
+                if (!Character.isDigit(part.charAt(j))) { digits = false; break; }
+            }
+            if (digits) return Integer.parseInt(part);
+        }
+        return 0;
     }
 
     // ---- one download per version: remembered by versionCode, checked on disk, cleared once installed
