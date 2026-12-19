@@ -31,6 +31,8 @@ public class Store {
 
     private static Store instance;
     private final SharedPreferences prefs;
+    /** Ratings TMDB returned for items the user opened: only real ones ever land here. */
+    private static final String K_RATE = "tmdb_rate_";
     private final Context ctx;
 
     private Store(Context c) {
@@ -227,6 +229,11 @@ public class Store {
 
     public void setExternalPackage(String pkg) { prefs.edit().putString(K_EXT_PKG, pkg == null ? "" : pkg).apply(); }
 
+    /** Play the next episode by itself when one ends. On unless the user turns it off. */
+    public boolean autoplayNext() { return prefs.getBoolean("autoplay_next", true); }
+
+    public void setAutoplayNext(boolean v) { prefs.edit().putBoolean("autoplay_next", v).apply(); }
+
     /** One play of a title counts once; the home screen ranks «الأكثر مشاهدة» from these. */
     public void bumpViews(String key) {
         if (key == null || key.isEmpty()) return;
@@ -418,5 +425,14 @@ public class Store {
     public void setSubEncoding(String v) {
         if (v == null) prefs.edit().remove("sub_enc").apply();
         else prefs.edit().putString("sub_enc", v).apply();
+    }
+
+    public String rating(String sourceId, String key) {
+        return prefs.getString(K_RATE + sourceId + "|" + key, null);
+    }
+
+    public void putRating(String sourceId, String key, String rating) {
+        if (rating == null || rating.trim().isEmpty()) return;
+        prefs.edit().putString(K_RATE + sourceId + "|" + key, rating.trim()).apply();
     }
 }

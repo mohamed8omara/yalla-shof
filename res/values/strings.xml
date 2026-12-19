@@ -202,6 +202,7 @@
     <string name="dl_size_mismatch">ناقص — الحجم اللي نزل مش مطابق للحجم المعلن</string>
     <string name="dl_waiting_network">مستني الشبكة… محاولة تانية بعد %1$d ثانية</string>
     <string name="dl_active_n">%1$d تحميل شغال</string>
+    <string name="dl_chip_n">%1$s تحميل شغال (%2$s%%)</string>
     <string name="st_queued">في الطابور</string>
     <string name="st_running">بيتحمّل %1$d%%</string>
     <string name="st_paused">متوقف</string>
@@ -271,7 +272,10 @@
     <string name="watch_now">مشاهدة الآن</string>
     <string name="more">المزيد</string>
     <string name="most_watched">الأكثر مشاهدة</string>
-    <string name="promo_title">استمتع بمشاهدة أفلام ومسلسلات بجودة عالية</string>
-    <string name="promo_sub">قنوات مباشرة وأفلام ومسلسلات، وتحميل تشوفه وقت ما تحب.</string>
-    <string name="bulk_download">تحميل شامل</string>
+    <string name="next_episode">الحلقة التالية</string>
+    <string name="prev_episode">الحلقة السابقة</string>
+    <string name="up_next">الحلقة التالية</string>
+    <string name="series_finished">خلصت السلسلة</string>
+    <string name="set_autoplay">التشغيل التلقائي للحلقة التالية</string>
+    <string name="set_autoplay_sub">يبدأ الحلقة اللي بعدها لوحده قبل ما تخلص</string>
 </resources>

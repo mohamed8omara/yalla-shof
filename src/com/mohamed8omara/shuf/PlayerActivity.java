@@ -14,7 +14,9 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.view.Gravity;
 import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -36,7 +38,8 @@ public class PlayerActivity extends Activity {
     private Store store;
     private AspectFrameLayout container;
     private SurfaceView surface;
-    private View controls, centreRow, seekRow, errorBox, levelBox, topBar;
+    private View controls, seekRow, errorBox, levelBox, topBar;
+    private LinearLayout centreRow;
     private TextView title, errorText, timePos, timeDur, liveBadge;
     private TextView btnAudio, btnQuality, btnAspect, btnFav, btnSpeed, btnSub, btnSync, btnDecoder,
             btnMute, btnZoom, btnTimer, btnCapture, btnRestart;
@@ -66,6 +69,14 @@ public class PlayerActivity extends Activity {
     private String url, name, sourceId, key, streamId, artwork;
     private boolean vod, episode;
     private boolean counted;
+
+    /** The episodes of the season being watched, so the player can move to the next one. */
+    private final java.util.List<String[]> epQueue = new java.util.ArrayList<>();
+    private int epIndex = -1;
+    private View nextCard;
+    private TextView nextLabel;
+    private boolean nextCardDismissed, switching;
+    private long lastPos, lastDur;
     private String externalSub;
     private long savedWatching, lastWrite, resumeAt;
     private final List<String> candidates = new ArrayList<>();
@@ -77,6 +88,7 @@ public class PlayerActivity extends Activity {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             updateProgress();
+            checkNextEpisode();
             if (engine != null && engine.isPlaying()
                     && android.os.SystemClock.elapsedRealtime() - lastWrite >= 5000L) persistWatching(false);
             handler.postDelayed(this, 500);
@@ -184,6 +196,8 @@ public class PlayerActivity extends Activity {
         btnCapture.setOnClickListener(v -> captureFrame());
         btnRestart.setOnClickListener(v -> seekTo(0));
         findViewById(R.id.btn_mode).setOnClickListener(v -> showMode());
+        readEpisodeQueue();
+        addEpisodeButtons();
         findViewById(R.id.btn_back10).setOnClickListener(v -> seekBy(-10000));
         findViewById(R.id.btn_fwd10).setOnClickListener(v -> seekBy(10000));
 
@@ -214,6 +228,127 @@ public class PlayerActivity extends Activity {
 
     // ---------- engine ----------
 
+    /** Reads the season list the detail screen handed over, and which episode this is. */
+    private void readEpisodeQueue() {
+        String raw = getIntent().getStringExtra("eps");
+        epIndex = getIntent().getIntExtra("ep_index", -1);
+        if (raw == null) return;
+        java.util.List<Object> list = Json.asArray(Json.parse(raw));
+        if (list == null) return;
+        for (Object o : list) {
+            java.util.Map<String, Object> m = Json.asObject(o);
+            if (m == null) continue;
+            epQueue.add(new String[]{Json.str(m, "n"), Json.str(m, "u"), Json.str(m, "k"), Json.str(m, "i")});
+        }
+        if (epIndex < 0 || epIndex >= epQueue.size()) epIndex = epQueue.isEmpty() ? -1 : 0;
+    }
+
+    /** «الحلقة السابقة» و«الحلقة التالية» next to play, shown only when there is such an episode. */
+    private void addEpisodeButtons() {
+        if (centreRow == null || epQueue.isEmpty()) return;
+        if (epIndex > 0) {
+            android.widget.ImageButton prev = new android.widget.ImageButton(this);
+            prev.setImageResource(R.drawable.ic_ep_prev);
+            prev.setColorFilter(getColor(R.color.text));
+            prev.setBackgroundResource(R.drawable.bg_circle_dark);
+            prev.setPadding(dp(13), dp(13), dp(13), dp(13));
+            prev.setContentDescription(getString(R.string.prev_episode));
+            prev.setOnClickListener(v -> playEpisode(epIndex - 1));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(46), dp(46));
+            lp.setMarginStart(dp(14));
+            centreRow.addView(prev, 1, lp);
+        }
+        if (epIndex >= 0 && epIndex + 1 < epQueue.size()) {
+            android.widget.ImageButton next = new android.widget.ImageButton(this);
+            next.setImageResource(R.drawable.ic_ep_next);
+            next.setColorFilter(getColor(R.color.accent));
+            next.setBackgroundResource(R.drawable.bg_circle_dark);
+            next.setPadding(dp(13), dp(13), dp(13), dp(13));
+            next.setContentDescription(getString(R.string.next_episode));
+            next.setOnClickListener(v -> playEpisode(epIndex + 1));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(46), dp(46));
+            lp.setMarginStart(dp(14));
+            centreRow.addView(next, lp);
+        }
+    }
+
+    /** Moves the player to another episode of the same season, keeping the queue. */
+    private void playEpisode(int index) {
+        if (index < 0 || index >= epQueue.size() || switching) return;
+        String[] ep = epQueue.get(index);
+        if (ep[1] == null || ep[1].isEmpty()) return;
+        switching = true;
+        epIndex = index;
+        url = ep[1];
+        name = ep[0] == null || ep[0].isEmpty() ? name : ep[0];
+        if (ep[2] != null && !ep[2].isEmpty()) key = ep[2];
+        if (ep[3] != null && !ep[3].isEmpty()) streamId = ep[3];
+        counted = false;
+        nextCardDismissed = false;
+        if (title != null) title.setText(name);
+        hideNextCard();
+        if (engine != null) { try { engine.stop(); } catch (Exception ignored) { } }
+        start(url);
+        handler.postDelayed(() -> switching = false, 1500);
+    }
+
+    /** 15 seconds before the end: a card with the next episode and a countdown, if autoplay is on. */
+    private void checkNextEpisode() {
+        if (epQueue.isEmpty() || epIndex < 0 || epIndex + 1 >= epQueue.size()) return;
+        long dur = lastDur;
+        long pos = lastPos;
+        if (dur <= 0) return;
+        if (pos >= dur - 15000 && pos < dur - 400) {
+            if (!nextCardDismissed && store.autoplayNext()) showNextCard(dur - pos);
+        }
+        if (pos >= dur - 900 && !switching) {
+            if (store.autoplayNext() && !nextCardDismissed) playEpisode(epIndex + 1);
+            else if (!nextCardDismissed) {
+                Ui.toast(this, getString(R.string.series_finished));
+                nextCardDismissed = true;
+            }
+        }
+    }
+
+    private void showNextCard(long msLeft) {
+        if (nextCard == null) {
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackgroundResource(R.drawable.bg_card);
+            card.setPadding(dp(14), dp(10), dp(14), dp(10));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(230), -2);
+            lp.gravity = Gravity.BOTTOM | Gravity.START;
+            lp.setMargins(dp(18), 0, 0, dp(96));
+            ((android.view.ViewGroup) findViewById(R.id.root)).addView(card, lp);
+
+            TextView head = new TextView(this);
+            head.setText(R.string.up_next);
+            head.setTextColor(getColor(R.color.accent));
+            head.setTextSize(11);
+            card.addView(head);
+            nextLabel = new TextView(this);
+            nextLabel.setTextColor(getColor(R.color.text));
+            nextLabel.setTextSize(13);
+            nextLabel.setMaxLines(2);
+            card.addView(nextLabel);
+            TextView cancel = new TextView(this);
+            cancel.setText(R.string.cancel);
+            cancel.setTextColor(getColor(R.color.text_dim));
+            cancel.setTextSize(11);
+            cancel.setPadding(0, dp(6), 0, 0);
+            cancel.setOnClickListener(v -> { nextCardDismissed = true; hideNextCard(); });
+            card.addView(cancel);
+            nextCard = card;
+        }
+        String[] next = epQueue.get(epIndex + 1);
+        nextLabel.setText((next[0] == null ? "" : next[0]) + " · " + Math.max(1, msLeft / 1000) + "s");
+        nextCard.setVisibility(View.VISIBLE);
+    }
+
+    private void hideNextCard() {
+        if (nextCard != null) nextCard.setVisibility(View.GONE);
+    }
+
     private void start(String target) {
         if (!started || isFinishing()) return;
         Downloader.claimPlayback(this);
@@ -238,6 +373,12 @@ public class PlayerActivity extends Activity {
                 buffering.setVisibility(View.GONE);
                 persistWatching(true);
                 updatePlayIcon();
+                if (!epQueue.isEmpty() && epIndex >= 0 && epIndex + 1 < epQueue.size()
+                        && store.autoplayNext() && !nextCardDismissed) {
+                    playEpisode(epIndex + 1);
+                } else if (!epQueue.isEmpty()) {
+                    Ui.toast(PlayerActivity.this, getString(R.string.series_finished));
+                }
             }
             @Override public void onError() { onEngineError(); }
             @Override public void onBuffering(boolean on) {
@@ -249,7 +390,7 @@ public class PlayerActivity extends Activity {
                     engine.setWindowSize(container.getWidth(), container.getHeight());
                 }
             }
-            @Override public void onProgress(long pos, long dur) { updateProgress(); }
+            @Override public void onProgress(long pos, long dur) { lastPos = pos; lastDur = dur; updateProgress(); }
             @Override public void onTracks() { updateTrackLabels(); }
         });
         buildCandidates(target);

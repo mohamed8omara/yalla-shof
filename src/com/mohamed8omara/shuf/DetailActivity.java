@@ -137,6 +137,9 @@ public class DetailActivity extends Activity {
                         if (isFinishing()) return;
                         if (found == null) { showPanelOnly(); return; }
                         item = found;
+                        if (found.rating != null && !found.rating.isEmpty()) {
+                            store.putRating(sourceId, key, found.rating);
+                        }
                         bind();
                     }
                 });
@@ -376,7 +379,21 @@ public class DetailActivity extends Activity {
         List<Channel> list = panelSeasons.get(key);
         if (list == null) return;
         episodes.addView(bulkRow(key, list));
+        // the season's episodes travel with the player, so it can move to the next one by itself
+        StringBuilder epsJson = new StringBuilder("[");
+        for (int i = 0; i < list.size(); i++) {
+            Channel x = list.get(i);
+            if (i > 0) epsJson.append(',');
+            epsJson.append("{\"n\":").append(Json.quote(x.name == null ? "" : x.name))
+                    .append(",\"u\":").append(Json.quote(x.url == null ? "" : x.url))
+                    .append(",\"k\":").append(Json.quote(x.key()))
+                    .append(",\"i\":").append(Json.quote(x.id == null ? "" : x.id))
+                    .append('}');
+        }
+        epsJson.append(']');
+        final String queue = epsJson.toString();
         for (final Channel e : list) {
+            final int epIndex = list.indexOf(e);
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -437,6 +454,8 @@ public class DetailActivity extends Activity {
                     p.putExtra("episode", true);
                     p.putExtra("logo", e.logo == null ? logo : e.logo);
                     p.putExtra("stream_id", e.id);
+                    p.putExtra("eps", queue);
+                    p.putExtra("ep_index", epIndex);
                     startActivity(p);
                 }
             });

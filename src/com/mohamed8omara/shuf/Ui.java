@@ -18,6 +18,15 @@ public final class Ui {
         return Math.round(v * c.getResources().getDisplayMetrics().density);
     }
 
+    /** The same number in the digits the rest of the interface uses. */
+    public static String arabic(String s) {
+        if (s == null) return "";
+        char[] d = "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669".toCharArray();
+        StringBuilder b = new StringBuilder();
+        for (char ch : s.toCharArray()) b.append(ch >= '0' && ch <= '9' ? d[ch - '0'] : ch);
+        return b.toString();
+    }
+
     public static void toast(Context c, String msg) {
         if (msg == null) return;
         Toast.makeText(c, msg, Toast.LENGTH_SHORT).show();

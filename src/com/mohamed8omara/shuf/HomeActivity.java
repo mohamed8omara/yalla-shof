@@ -359,7 +359,6 @@ public class HomeActivity extends Activity {
         addPosterRow("\u25B6", R.string.continue_watching, continueItems(), -1);
         addPosterRow("\uD83C\uDFAC", R.string.home_movies, filmList, 1);
         addPosterRow("\uD83D\uDCFA", R.string.home_series, seriesList, 3);
-        addPromo();
 
         buildNav();
         buildHero(filmList, seriesList);
@@ -409,41 +408,6 @@ public class HomeActivity extends Activity {
             }
         });
         return played;
-    }
-
-    /** The closing banner: the app's own words and its own artwork, nothing borrowed. */
-    private void addPromo() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setBackgroundResource(R.drawable.bg_promo);
-        card.setPadding(dp(14), dp(14), dp(14), dp(14));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.topMargin = dp(16);
-        rows.addView(card, p);
-
-        LinearLayout text = new LinearLayout(this);
-        text.setOrientation(LinearLayout.VERTICAL);
-        card.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView title = text(R.string.promo_title, 12.5f, R.color.text);
-        title.setTypeface(null, Typeface.BOLD);
-        title.setGravity(Gravity.START);
-        title.setMaxLines(2);
-        text.addView(title);
-        TextView sub = text(R.string.promo_sub, 10.5f, R.color.text_dim);
-        sub.setGravity(Gravity.START);
-        sub.setMaxLines(2);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
-        sp.topMargin = dp(4);
-        text.addView(sub, sp);
-
-        for (int i = 0; i < 2; i++) {
-            View art = new View(this);
-            art.setBackgroundResource(R.drawable.bg_poster_placeholder);
-            LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(dp(42), dp(58));
-            ap.setMarginStart(dp(8));
-            card.addView(art, ap);
-        }
     }
 
     private List<Channel> recent(List<Channel> films, List<Channel> series) {

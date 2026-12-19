@@ -130,6 +130,15 @@ public class SettingsActivity extends Activity {
                 if (checked && store.externalPackage().isEmpty()) pickExternalApp();
             }
         });
+        final android.widget.Switch autoplay = findViewById(R.id.sw_autoplay);
+        autoplay.setChecked(store.autoplayNext());
+        autoplay.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(android.widget.CompoundButton btn, boolean checked) {
+                store.setAutoplayNext(checked);
+            }
+        });
+        findViewById(R.id.row_autoplay).setOnClickListener(v -> autoplay.setChecked(!autoplay.isChecked()));
+
         final TextView retryValue = findViewById(R.id.value_retry);
         updateRetryValue(retryValue);
         findViewById(R.id.row_retry).setOnClickListener(new View.OnClickListener() {

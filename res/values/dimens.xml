@@ -22,5 +22,5 @@
     <dimen name="chip_pad_v">9dp</dimen>
     <dimen name="player_control">54dp</dimen>
     <dimen name="player_btn">46dp</dimen>
-    <dimen name="cats_width">118dp</dimen>
+    <dimen name="cats_width">92dp</dimen>
 </resources>

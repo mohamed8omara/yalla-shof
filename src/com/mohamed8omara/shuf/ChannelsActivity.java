@@ -54,7 +54,9 @@ public class ChannelsActivity extends Activity {
     private boolean selMode = false;
     private final java.util.LinkedHashSet<Channel> selSet = new java.util.LinkedHashSet<>();
     private View selBar;
-    private TextView dlTop;                       // how many transfers are running, in the top bar
+    private TextView dlTop;
+    private android.widget.ProgressBar dlRing;
+    private LinearLayout dlStrip;                       // how many transfers are running, on the strip under the bar
     private Downloader.Listener dlListener;
     private Store.Playlist currentPlaylist;
     private boolean visible;
@@ -107,9 +109,9 @@ public class ChannelsActivity extends Activity {
             android.widget.ImageButton action = findViewById(R.id.btn_settings);
             action.setImageResource(R.drawable.ic_search);
             action.setContentDescription(getString(R.string.search));
-            addBulkDownload();
         }
         list = findViewById(R.id.channels);
+        buildBottomNav();
         progress = findViewById(R.id.progress);
         status = findViewById(R.id.status);
         View searchAll = findViewById(R.id.btn_search);
@@ -136,15 +138,38 @@ public class ChannelsActivity extends Activity {
         list.requestFocus();
 
         selBar = findViewById(R.id.sel_bar);
+        // the transfer state rides inside the bar as a small chip: the title keeps its own space
+        // and the chip can never push it out of the bar (that happened on a 360dp phone)
         View titleView = findViewById(R.id.source_name);
+        if (titleView != null && titleView instanceof TextView) {
+            ((TextView) titleView).setGravity(android.view.Gravity.CENTER);
+        }
         if (titleView != null && titleView.getParent() instanceof android.view.ViewGroup) {
+            android.view.ViewGroup bar = (android.view.ViewGroup) titleView.getParent();
+            dlStrip = new LinearLayout(this);
+            dlStrip.setOrientation(LinearLayout.HORIZONTAL);
+            dlStrip.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            dlStrip.setBackgroundResource(R.drawable.bg_chip_gold);
+            dlStrip.setPadding(px(8), 0, px(8), 0);
+            dlStrip.setVisibility(View.GONE);
+            dlStrip.setOnClickListener(v -> startActivity(new android.content.Intent(this, DownloadsActivity.class)));
+
+            dlRing = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
+            dlRing.setIndeterminate(true);
+            dlStrip.addView(dlRing, new LinearLayout.LayoutParams(px(13), px(13)));
+
             dlTop = new TextView(this);
-            dlTop.setTextSize(12);
+            dlTop.setTextSize(10);
             dlTop.setTextColor(getResources().getColor(R.color.accent));
-            dlTop.setPadding(px(6), 0, px(6), 0);
-            dlTop.setOnClickListener(v -> startActivity(new android.content.Intent(this, DownloadsActivity.class)));
-            ((android.view.ViewGroup) titleView.getParent()).addView(dlTop, 1,
-                    new android.widget.LinearLayout.LayoutParams(-2, -2));
+            dlTop.setSingleLine(true);
+            dlTop.setTypeface(null, android.graphics.Typeface.BOLD);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+            tp.setMarginStart(px(5));
+            dlStrip.addView(dlTop, tp);
+
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, px(26));
+            cp.setMarginEnd(px(6));
+            bar.addView(dlStrip, bar.indexOfChild(titleView) + 1, cp);
         }
         dlListener = () -> runOnUiThread(this::updateDlTop);
         Downloader.get(this).addListener(dlListener);
@@ -444,8 +469,8 @@ public class ChannelsActivity extends Activity {
         TextView chip = new TextView(this);
         chip.setText(posterMode() && count != null ? label + "  ·  " + count : label);
         chip.setTextSize(13);
-        chip.setTextColor(getColor(selected && !posterMode() ? R.color.accent_ink : R.color.text));
-        chip.setBackgroundResource(posterMode() ? (selected ? R.drawable.bg_home_card : R.drawable.bg_home_action) : R.drawable.sel_chip);
+        chip.setTextColor(getColor(selected ? R.color.accent_ink : R.color.text));
+        chip.setBackgroundResource(posterMode() ? (selected ? R.drawable.bg_rail_selected : R.drawable.bg_home_action) : R.drawable.sel_chip);
         chip.setSelected(selected);
         chip.setGravity(Gravity.CENTER);
         chip.setFocusable(true);
@@ -664,7 +689,21 @@ public class ChannelsActivity extends Activity {
     private void updateDlTop() {
         if (dlTop == null) return;
         int n = Downloader.activeCount(this);
-        dlTop.setText(n > 0 ? getString(R.string.dl_active_n, n) : "");
+        if (dlStrip != null) dlStrip.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
+        if (n <= 0) { dlTop.setText(""); return; }
+        long done = 0, total = 0;
+        for (Downloader.Job j : Downloader.get(this).jobs()) {
+            if (j.state != Downloader.RUNNING && j.state != Downloader.QUEUED) continue;
+            done += j.done;
+            total += j.total;
+        }
+        String count = Ui.arabic(String.valueOf(n));
+        if (total > 0 && done >= 0) {
+            int pct = (int) Math.min(100, done * 100 / total);
+            dlTop.setText(getString(R.string.dl_chip_n, count, Ui.arabic(String.valueOf(pct))));
+        } else {
+            dlTop.setText(getString(R.string.dl_active_n, n));
+        }
     }
 
     /** Puts the transfer state on a card title as a second, smaller line. */
@@ -698,46 +737,129 @@ public class ChannelsActivity extends Activity {
         dl.setTag("dl_" + c.key());
         dl.setImageResource(R.drawable.ic_download);
         dl.setBackgroundResource(R.drawable.bg_circle_dark);
-        dl.setPadding(px(10), px(10), px(10), px(10));
+        dl.setPadding(px(5), px(5), px(5), px(5));
         dl.setContentDescription(getString(R.string.download));
         dl.setOnClickListener(v -> DownloadSelection.enqueue(this, java.util.Collections.singletonList(c)));
         android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
-                px(44), px(44), android.view.Gravity.TOP | android.view.Gravity.START);
-        lp.topMargin = px(2);
-        lp.leftMargin = px(2);
+                Ui.dp(this, 28), Ui.dp(this, 28), android.view.Gravity.TOP | android.view.Gravity.START);
+        lp.topMargin = px(8);
+        lp.leftMargin = px(8);
         box.addView(dl, lp);
     }
 
     /**
-     * «تحميل شامل» in the header: everything on this screen goes into the download queue at once,
-     * which is the same selection the long-press menu offers, without picking items one by one.
+     * One row of the grid: the list area split five ways, so five rows show without scrolling.
+     * The card keeps a 36px meta strip and gives the rest to the poster image.
      */
-    private void addBulkDownload() {
-        View header = findViewById(R.id.source_name);
-        if (header == null || !(header.getParent() instanceof android.view.ViewGroup)) return;
-        android.view.ViewGroup bar = (android.view.ViewGroup) header.getParent();
-        TextView bulk = new TextView(this);
-        bulk.setText(R.string.bulk_download);
-        bulk.setTextSize(11.5f);
-        bulk.setTextColor(getColor(R.color.accent_ink));
-        bulk.setTypeface(null, android.graphics.Typeface.BOLD);
-        bulk.setGravity(Gravity.CENTER);
-        bulk.setBackgroundResource(R.drawable.bg_rail_selected);
-        bulk.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
-        bulk.setContentDescription(getString(R.string.bulk_download));
-        bulk.setOnClickListener(v -> {
-            List<Channel> all = new ArrayList<>(shown);
-            if (all.isEmpty()) { Ui.toast(this, getString(R.string.downloads_empty)); return; }
-            DownloadSelection.enqueue(this, all);
+    private int posterCardHeight() {
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int area = dm.heightPixels - Ui.dp(this, 80);
+        int rowH = area / 5;
+        int card = Math.min(px(186), rowH - px(12));
+        return Math.max(Ui.dp(this, 80), card);
+    }
+
+    /** The bar along the bottom, the same five places as the home screen, current one in gold. */
+    private void buildBottomNav() {
+        View content = findViewById(android.R.id.content);
+        if (!(content instanceof android.view.ViewGroup) || ((android.view.ViewGroup) content).getChildCount() == 0) return;
+        View first = ((android.view.ViewGroup) content).getChildAt(0);
+        if (!(first instanceof LinearLayout)) return;
+        LinearLayout root = (LinearLayout) first;
+        LinearLayout nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        nav.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        nav.setBackgroundResource(R.drawable.bg_nav_bar);
+        root.addView(nav, new LinearLayout.LayoutParams(-1, Ui.dp(this, 56)));
+        addNavItem(nav, 0, R.string.home_live_008, R.drawable.ic_tv);
+        addNavItem(nav, 1, R.string.home_movies, R.drawable.ic_movie_home);
+        addNavItem(nav, 3, R.string.home_series, R.drawable.ic_series_home);
+        addNavItem(nav, 2, R.string.home_fav, R.drawable.ic_heart_outline);
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(android.view.Gravity.CENTER);
+        item.setFocusable(true);
+        item.setContentDescription(getString(R.string.downloads));
+        ImageView glyph = new ImageView(this);
+        glyph.setImageResource(R.drawable.ic_download);
+        glyph.setColorFilter(getColor(R.color.text_dim));
+        item.addView(glyph, new LinearLayout.LayoutParams(Ui.dp(this, 19), Ui.dp(this, 19)));
+        TextView label = new TextView(this);
+        label.setText(R.string.downloads);
+        label.setTextSize(10);
+        label.setTextColor(getColor(R.color.text_dim));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = Ui.dp(this, 3);
+        item.addView(label, lp);
+        item.setOnClickListener(v -> startActivity(new android.content.Intent(this, DownloadsActivity.class)));
+        nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1f));
+    }
+
+    private void addNavItem(LinearLayout nav, final int target, int label, int icon) {
+        boolean on = tab == target;
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(android.view.Gravity.CENTER);
+        item.setFocusable(true);
+        item.setContentDescription(getString(label));
+        ImageView glyph = new ImageView(this);
+        glyph.setImageResource(icon);
+        glyph.setColorFilter(getColor(on ? R.color.accent : R.color.text_dim));
+        item.addView(glyph, new LinearLayout.LayoutParams(Ui.dp(this, 19), Ui.dp(this, 19)));
+        TextView name = new TextView(this);
+        name.setText(label);
+        name.setTextSize(10);
+        name.setTextColor(getColor(on ? R.color.accent : R.color.text_dim));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = Ui.dp(this, 3);
+        item.addView(name, lp);
+        item.setOnClickListener(v -> {
+            if (target == tab) return;
+            android.content.Intent i = new android.content.Intent(this, ChannelsActivity.class);
+            i.putExtra(EXTRA_SOURCE, source.id);
+            i.putExtra(EXTRA_TAB, target);
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            startActivity(i);
+            finish();
         });
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, Ui.dp(this, 32));
-        p.setMarginStart(Ui.dp(this, 8));
-        bar.addView(bulk, p);
+        nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1f));
+    }
+
+    /** The quality the playlist itself states in the name, or null when it says nothing. */
+    private String qualityOf(String name) {
+        if (name == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(?i)(?<![a-z0-9])(4k|uhd|fhd|full ?hd|hd|sd|1080p|720p|480p)(?![a-z0-9])")
+                .matcher(name);
+        if (!m.find()) return null;
+        String v = m.group(1).toUpperCase(java.util.Locale.US).replace(" ", "");
+        if (v.equals("FULLHD") || v.equals("1080P")) return "FHD";
+        if (v.equals("720P")) return "HD";
+        if (v.equals("480P")) return "SD";
+        return v;
+    }
+
+    /** The year the name states, or null when it states none. */
+    private String yearOf(String name) {
+        if (name == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<!\\d)(19|20)\\d{2}(?!\\d)").matcher(name);
+        String last = null;
+        while (m.find()) last = m.group();
+        if (last == null) return null;
+        int y = Integer.parseInt(last);
+        int now = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+        return y >= 1900 && y <= now + 2 ? last : null;
     }
 
     private View poster(int pos, View convert, ViewGroup parent) {
         View row = convert != null ? convert : LayoutInflater.from(this).inflate(R.layout.item_catalog_poster, parent, false);
-        Channel c = shown.get(pos);
+        bindPoster(row, shown.get(pos));
+        return row;
+    }
+
+    /** Paints one poster card; the same card is used alone or two to a row. */
+    private void bindPoster(View row, Channel c) {
         View card = row.findViewById(R.id.card);
         TextView title = row.findViewById(R.id.name);
         ImageView cover = row.findViewById(R.id.logo);
@@ -750,7 +872,34 @@ public class ChannelsActivity extends Activity {
             else store.toggleFavorite(source.id, c.key());
             buildCats(); filter();
         });
-        withBadge(title, c);
+        title.setText(c.name == null ? "" : c.name);
+        TextView q = row.findViewById(R.id.q_chip);
+        TextView yr = row.findViewById(R.id.year);
+        TextView rate = row.findViewById(R.id.rating);
+        TextView star = row.findViewById(R.id.star);
+        String quality = qualityOf(c.name);
+        String year = yearOf(c.name);
+        if (q != null) {
+            q.setVisibility(quality == null ? View.GONE : View.VISIBLE);
+            if (quality != null) q.setText(quality);
+        }
+        if (yr != null) {
+            yr.setVisibility(year == null ? View.GONE : View.VISIBLE);
+            if (year != null) yr.setText(Ui.arabic(year));
+        }
+        if (rate != null && star != null) {
+            String r = store.rating(source.id, c.key());
+            boolean has = r != null && r.length() > 0;
+            rate.setVisibility(has ? View.VISIBLE : View.GONE);
+            star.setVisibility(has ? View.VISIBLE : View.GONE);
+            if (has) rate.setText(Ui.arabic(r));
+        }
+        // a transfer shows on the download button itself, never as words across the poster
+        View dlButton = ((View) row.findViewById(R.id.logo).getParent()).findViewWithTag("dl_" + c.key());
+        if (dlButton instanceof ImageView) {
+            ((ImageView) dlButton).setColorFilter(Downloader.badge(this, c.url) != null
+                    ? getColor(R.color.accent) : getColor(R.color.text));
+        }
         card.setAlpha(!selMode || selSet.contains(c) ? 1f : 0.55f);
         ImageLoader.get().load(c.logo, cover, tab == 1 ? R.drawable.ic_movie_home : R.drawable.ic_series_home);
         addPosterDownload(heart, c);
@@ -761,17 +910,61 @@ public class ChannelsActivity extends Activity {
             toggleSel(c, card);
             return true;
         });
+    }
+
+    /** Two posters to a row in the film and series screens, like the reference layout. */
+    private View posterPair(int rowIndex, View convert, ViewGroup parent) {
+        LinearLayout row;
+        if (convert instanceof LinearLayout && ((LinearLayout) convert).getChildCount() == 2) {
+            row = (LinearLayout) convert;
+        } else {
+            row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            row.setPadding(px(16), px(6), px(16), px(6));
+            for (int k = 0; k < 2; k++) {
+                View cell = LayoutInflater.from(this).inflate(R.layout.item_catalog_poster, row, false);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (k == 0) lp.setMarginStart(px(6));
+                else lp.setMarginEnd(px(6));
+                row.addView(cell, lp);
+            }
+        }
+        int cardH = posterCardHeight();
+        int imgH = cardH;
+        for (int k = 0; k < 2; k++) {
+            int index = rowIndex * 2 + k;
+            View cell = row.getChildAt(k);
+            View box = (View) cell.findViewById(R.id.logo).getParent();
+            if (box.getLayoutParams().height != imgH) {
+                box.getLayoutParams().height = imgH;
+                box.setLayoutParams(box.getLayoutParams());
+            }
+
+            if (index < shown.size()) {
+                cell.setVisibility(View.VISIBLE);
+                bindPoster(cell, shown.get(index));
+            } else {
+                cell.setVisibility(View.INVISIBLE);
+            }
+        }
         return row;
     }
 
     private class RowAdapter extends BaseAdapter {
-        @Override public int getCount() { return shown.size(); }
-        @Override public Object getItem(int i) { return shown.get(i); }
+        @Override public int getCount() {
+            if (posterMode()) return (shown.size() + 1) / 2;
+            return shown.size();
+        }
+        @Override public Object getItem(int i) {
+            if (posterMode()) return shown.get(Math.min(i * 2, Math.max(0, shown.size() - 1)));
+            return shown.get(i);
+        }
         @Override public long getItemId(int i) { return i; }
 
         @Override
         public View getView(int pos, View convert, ViewGroup parent) {
-            if (posterMode()) return poster(pos, convert, parent);
+            if (posterMode()) return posterPair(pos, convert, parent);
             View v = convert != null ? convert
                     : LayoutInflater.from(ChannelsActivity.this).inflate(R.layout.item_channel, parent, false);
             final Channel c = shown.get(pos);
