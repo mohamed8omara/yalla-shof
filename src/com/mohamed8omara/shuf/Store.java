@@ -20,6 +20,7 @@ public class Store {
     private static final String K_SOURCES = "sources";
     private static final String K_FAVS = "favs";
     private static final String K_NUMBERS = "show_numbers";
+    private static final String K_RAIL = "rail_hidden";
     private static final String K_ASPECT = "aspect";
     private static final String K_BUFFER = "buffer_seconds";
     private static final String K_DISCLAIMER = "disclaimer_v1";
@@ -434,5 +435,19 @@ public class Store {
     public void putRating(String sourceId, String key, String rating) {
         if (rating == null || rating.trim().isEmpty()) return;
         prefs.edit().putString(K_RATE + sourceId + "|" + key, rating.trim()).apply();
+    }
+
+    /** The side list of categories, hidden by the user: the grid then takes the whole width. */
+    public boolean railHidden() { return prefs.getBoolean(K_RAIL, false); }
+
+    public void setRailHidden(boolean v) { prefs.edit().putBoolean(K_RAIL, v).apply(); }
+
+    /** Episodes the panel says a series has, remembered from the series page. */
+    public int episodeCount(String sourceId, String key) {
+        return prefs.getInt("ep_count_" + sourceId + "|" + key, 0);
+    }
+
+    public void putEpisodeCount(String sourceId, String key, int n) {
+        if (n > 0) prefs.edit().putInt("ep_count_" + sourceId + "|" + key, n).apply();
     }
 }

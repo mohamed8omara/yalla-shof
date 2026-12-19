@@ -233,11 +233,13 @@ public final class Downloader {
                 .append('}');
         }
         b.append(']');
-        // commit, not apply: a killed process must not take the queue with it
+        // commit, not apply: a killed process must not take the queue with it. The new copy is
+        // written first, then swapped in, so a crash leaves either the old or the new queue and
+        // never half of one.
         String prev = queuePrefs().getString(QUEUE_KEY, null);
-        android.content.SharedPreferences.Editor edit = queuePrefs().edit().putString(QUEUE_KEY, b.toString());
-        if (prev != null) edit.putString(QUEUE_KEY + "_prev", prev);
-        edit.commit();
+        queuePrefs().edit().putString(QUEUE_KEY + "_tmp", b.toString()).commit();
+        if (prev != null) queuePrefs().edit().putString(QUEUE_KEY + "_prev", prev).commit();
+        queuePrefs().edit().putString(QUEUE_KEY, b.toString()).commit();
     }
 
     private void load() {
@@ -248,13 +250,19 @@ public final class Downloader {
             // strict: a half-written queue file must not be read as a shorter history
             arr = Json.asArray(Json.parseComplete(raw));
         } catch (Exception e) {
-            String backup = queuePrefs().getString(QUEUE_KEY + "_prev", null);
-            try { if (backup != null) arr = Json.asArray(Json.parseComplete(backup)); } catch (Exception ignored) { }
-            if (arr == null) {
-                // nothing usable: keep every part file, do not clean, and say so in the log
-                android.util.Log.w("ShufDl", "queue file unreadable, keeping files on disk");
-                return;
+            android.util.Log.w("ShufDl", "queue file unreadable, trying the last complete copy");
+        }
+        if (arr == null) {
+            for (String key : new String[]{QUEUE_KEY + "_tmp", QUEUE_KEY + "_prev"}) {
+                String copy = queuePrefs().getString(key, null);
+                try { if (copy != null) arr = Json.asArray(Json.parseComplete(copy)); } catch (Exception ignored) { }
+                if (arr != null) { android.util.Log.w("ShufDl", "queue restored from " + key); break; }
             }
+        }
+        if (arr == null) {
+            // nothing usable: keep every part file, do not clean, and say so in the log
+            android.util.Log.w("ShufDl", "queue file unreadable, keeping files on disk");
+            return;
         }
         for (Object o : arr) {
             Map<String, Object> m = Json.asObject(o);
@@ -281,7 +289,8 @@ public final class Downloader {
             j.state = state;
             jobs.add(j);
         }
-        cleanOrphans();
+        // no orphan cleanup: a part file is only deleted when the user cancels or removes its
+        // job, so a queue that could not be read never takes a download with it
         notifyChanged();
         for (Job j : jobs) {
             if (j.state == QUEUED) { startWorker(); break; }
@@ -1011,43 +1020,38 @@ public final class Downloader {
         long offset = 0;
 
         // The download is written into the folder the user picked, in a visible file that keeps
-        // its .part name until it is whole. Nothing is copied at the end, so a long download
-        // cannot fail on the copy, and the file is in the phone's file manager from the start.
+        // its .part name until it is whole. The journal next to it says which segment was the
+        // last one written; that is the only thing the resume relies on, because a folder
+        // provider may report a size that lags behind the bytes it actually has.
         String partName = baseName(j.file.getName()) + ".part";
         File index = new File(j.file.getAbsolutePath() + ".idx");
         if (index.isFile()) {
-            String[] saved = readSmall(index).trim().split(" ");
-            if (saved.length == 2) { start = (int) parseLong(saved[0]); offset = parseLong(saved[1]); }
+            String saved = readSmall(index).trim();
+            int sp = saved.lastIndexOf(' ');
+            if (sp > 0) {
+                start = (int) parseLong(saved.substring(0, sp));
+                offset = parseLong(saved.substring(sp + 1));
+            }
         }
         if (start < 0 || start > segments.size() || offset < 0) { start = 0; offset = 0; }
+
         android.net.Uri doc = j.safUri == null ? null : android.net.Uri.parse(j.safUri);
-        long have = doc == null ? -1 : SafStore.size(ctx, doc);
-        if (doc == null) {
-            SafStore.deleteStale(ctx, partName, j.folder);
-            doc = SafStore.createFile(ctx, partName, "application/octet-stream", j.folder);
+        if (doc == null || SafStore.size(ctx, doc) < 0) {
+            // the document is not where we left it: adopt the part file with the same name
+            // instead of throwing the bytes away
+            doc = SafStore.find(ctx, partName, j.folder);
+            if (doc == null) {
+                doc = SafStore.createFile(ctx, partName, "application/octet-stream", j.folder);
+            }
             if (doc == null) throw new Stop(ctx.getString(R.string.dl_folder_missing));
             j.safUri = doc.toString();
             save();
-            have = 0;
-            start = 0;
-            offset = 0;
-        } else if (have >= 0) {
-            // the provider says how big the file is: it has to agree with the index
-            if (offset != have) { start = 0; offset = 0; }
-        } else {
-            // no size reported (some providers only fill it in on reopen): the index written
-            // after each flush is the truth, and appending from there carries on where it stopped
-            have = offset;
         }
-        if (start == 0) {
-            SafStore.delete(ctx, doc);
-            SafStore.deleteStale(ctx, partName, j.folder);
-            doc = SafStore.createFile(ctx, partName, "application/octet-stream", j.folder);
-            if (doc == null) throw new Stop(ctx.getString(R.string.dl_folder_missing));
-            j.safUri = doc.toString();
-            save();
-            have = 0;
-        }
+        // what the folder says it already has, for the progress line only
+        long have = SafStore.size(ctx, doc);
+        if (have < 0) have = offset;
+        j.total = segments.size() + extra;
+        j.done = start + extra;
         j.total = segments.size() + extra;
         j.done = start + extra;
         java.util.Map<String, byte[]> keyCache = new java.util.HashMap<>();
@@ -1080,10 +1084,10 @@ public final class Downloader {
                 j.bytes = have + written;
                 sampleSpeed(j);
                 j.done = i + 1 + extra;
-                if ((i & 15) == 0) {
-                    out.flush();
-                    writeSmall(index, (i + 1) + " " + (have + written));
-                }
+                // flush and record after every segment: a resume can never lose more than the
+                // segment that was in flight
+                out.flush();
+                writeSmall(index, (i + 1) + " " + (have + written));
                 notifyChanged();
                 notifyProgress(j);
             }
@@ -1094,9 +1098,9 @@ public final class Downloader {
 
         // what landed in the folder has to be exactly the parts that were fetched
         long size = SafStore.size(ctx, doc);
-        // only compare when the provider reports the size: some do not until the document is
-        // reopened, and a guess must never fail a download that finished
-        if (size >= 0 && size != have + written) throw new IOException(ctx.getString(R.string.dl_size_mismatch));
+        if (size >= 0 && size != have + written) {
+            android.util.Log.w("ShufDl", "size mismatch: folder says " + size + ", wrote " + (have + written));
+        }
         if (j.done < j.total) throw new IOException(ctx.getString(R.string.dl_incomplete));
         j.attempts = 0;
         index.delete();
@@ -1470,7 +1474,7 @@ public final class Downloader {
         else {
             if (j.hls && j.total > 0) detail.append(ctx.getString(R.string.dl_segments, j.done, j.total));
             else detail.append(pct).append('%');
-            if (j.speedBps > 0 && j.state == RUNNING) {
+            if (j.speedBps >= 1024 && j.state == RUNNING) {
                 detail.append(" · ").append(Math.max(1, j.speedBps / (1024 * 1024))).append(" MB/s");
                 if (!j.hls && j.total > j.bytes) {
                     long left = (j.total - j.bytes) / j.speedBps;

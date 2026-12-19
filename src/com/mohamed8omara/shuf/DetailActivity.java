@@ -287,6 +287,7 @@ public class DetailActivity extends Activity {
                 } catch (Exception e) {
                     err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 }
+                if (eps != null && !eps.isEmpty()) store.putEpisodeCount(sourceId, key, eps.size());
                 final List<Channel> fEps = eps;
                 final String fErr = err;
                 runOnUiThread(new Runnable() {

@@ -39,6 +39,17 @@
             android:ellipsize="end" />
 
         <ImageButton
+            android:id="@+id/btn_rail"
+            android:layout_width="@dimen/player_btn"
+            android:layout_height="@dimen/player_btn"
+            android:background="@drawable/bg_button_secondary"
+            android:src="@drawable/ic_rail"
+            android:contentDescription="@string/rail_hide"
+            android:padding="10dp"
+            android:layout_marginEnd="8dp"
+            android:visibility="gone" />
+
+        <ImageButton
             android:id="@+id/btn_refresh"
             android:layout_width="@dimen/player_btn"
             android:layout_height="@dimen/player_btn"

@@ -374,7 +374,7 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         } else if (loaded > 0) {
             out.append(" · ").append(getString(R.string.dl_loaded_mb, num(loaded)));
         }
-        if (j.speedBps > 0 && j.state == Downloader.RUNNING) {
+        if (j.speedBps >= 1024 && j.state == Downloader.RUNNING) {
             out.append(" · ").append(num(j.speedBps)).append("/").append(getString(R.string.sec));
             if (!j.hls && j.total > j.bytes) {
                 long left = (j.total - j.bytes) / j.speedBps;

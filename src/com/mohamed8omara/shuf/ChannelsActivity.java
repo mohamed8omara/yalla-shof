@@ -67,6 +67,7 @@ public class ChannelsActivity extends Activity {
     private ProgressBar progress;
     private TextView status;
     private LinearLayout cats;
+    private final java.util.HashMap<String, Integer> watchedCache = new java.util.HashMap<>();
     private String seriesError;   // why the series list is empty, shown instead of a silent blank tab
     private FrameLayout previewBox;
     private SurfaceView previewSurface;
@@ -125,6 +126,16 @@ public class ChannelsActivity extends Activity {
             });
         }
         cats = findViewById(R.id.cats);
+        // the side list can be folded away so the grid takes the whole width; the choice sticks
+        final View railButton = findViewById(R.id.btn_rail);
+        if (railButton != null) {
+            railButton.setVisibility(posterMode() ? View.VISIBLE : View.GONE);
+            railButton.setOnClickListener(v -> {
+                store.setRailHidden(!store.railHidden());
+                applyRail(railButton);
+            });
+            applyRail(railButton);
+        }
         previewBox = findViewById(R.id.preview_box);
         previewSurface = findViewById(R.id.preview_surface);
         previewTitle = findViewById(R.id.preview_title);
@@ -457,6 +468,17 @@ public class ChannelsActivity extends Activity {
         }
         if (tab != 2)
             for (Map.Entry<String, Integer> group : counts.entrySet()) addCategory(group.getKey(), group.getKey(), group.getValue());
+    }
+
+    /** Shows or hides the categories rail, and keeps the button saying what it will do. */
+    private void applyRail(View railButton) {
+        boolean hidden = posterMode() && store.railHidden();
+        View rail = cats == null ? null : (View) cats.getParent();
+        if (rail != null) rail.setVisibility(hidden ? View.GONE : View.VISIBLE);
+        if (railButton != null) {
+            railButton.setContentDescription(getString(hidden ? R.string.rail_show : R.string.rail_hide));
+            railButton.setAlpha(hidden ? 0.55f : 1f);
+        }
     }
 
     private boolean isRecent(Channel c) {
@@ -826,6 +848,19 @@ public class ChannelsActivity extends Activity {
         nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1f));
     }
 
+    /** Rounds the card itself, so the poster inside is cut to the same corners. */
+    private void setRoundOutline(View card) {
+        if (card == null || "rounded".equals(card.getTag())) return;
+        card.setTag("rounded");
+        final int radius = Ui.dp(this, 6);
+        card.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, Math.max(1, v.getWidth()), Math.max(1, v.getHeight()), radius);
+            }
+        });
+        card.setClipToOutline(true);
+    }
+
     /** The quality the playlist itself states in the name, or null when it says nothing. */
     private String qualityOf(String name) {
         if (name == null) return null;
@@ -838,6 +873,19 @@ public class ChannelsActivity extends Activity {
         if (v.equals("720P")) return "HD";
         if (v.equals("480P")) return "SD";
         return v;
+    }
+
+    /** How many episodes of this series have been watched, from what the player recorded. */
+    private int watchedEpisodes(String sourceId, String seriesKey) {
+        Integer cached = watchedCache.get(seriesKey);
+        if (cached != null) return cached;
+        int n = 0;
+        for (Channel e : store.watchingEpisodes(sourceId)) {
+            String g = e.groupId != null ? e.groupId : e.group;
+            if (seriesKey.equals(g)) n++;
+        }
+        watchedCache.put(seriesKey, n);
+        return n;
     }
 
     /** The year the name states, or null when it states none. */
@@ -875,6 +923,18 @@ public class ChannelsActivity extends Activity {
         title.setText(c.name == null ? "" : c.name);
         TextView q = row.findViewById(R.id.q_chip);
         TextView yr = row.findViewById(R.id.year);
+        TextView epChip = row.findViewById(R.id.ep_chip);
+        if (epChip != null) {
+            int total = store.episodeCount(source.id, c.key());
+            if (total > 0) {
+                int seen = watchedEpisodes(source.id, c.key());
+                epChip.setVisibility(View.VISIBLE);
+                epChip.setText(getString(R.string.ep_progress,
+                        Ui.arabic(String.valueOf(seen)), Ui.arabic(String.valueOf(total))));
+            } else {
+                epChip.setVisibility(View.GONE);
+            }
+        }
         TextView rate = row.findViewById(R.id.rating);
         TextView star = row.findViewById(R.id.star);
         String quality = qualityOf(c.name);
@@ -901,6 +961,7 @@ public class ChannelsActivity extends Activity {
                     ? getColor(R.color.accent) : getColor(R.color.text));
         }
         card.setAlpha(!selMode || selSet.contains(c) ? 1f : 0.55f);
+        setRoundOutline(card);
         ImageLoader.get().load(c.logo, cover, tab == 1 ? R.drawable.ic_movie_home : R.drawable.ic_series_home);
         addPosterDownload(heart, c);
         card.setOnClickListener(v -> { if (selMode) toggleSel(c, card); else if (RESUME.equals(selectedCat)) resume(c); else play(c); });

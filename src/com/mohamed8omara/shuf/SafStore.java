@@ -85,6 +85,31 @@ public final class SafStore {
      * Finds a file in the chosen folder by its name. Used when the uri we stored at publish
      * time is no longer usable, so a finished download stays playable.
      */
+    public static Uri find(Context ctx, String name, String subfolder) {
+        Uri tree = tree(ctx);
+        if (tree == null || name == null || name.isEmpty()) return null;
+        Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+        if (subfolder != null && !subfolder.isEmpty()) {
+            Uri dir = find(ctx, subfolder);
+            if (dir != null) parent = dir;
+        }
+        try {
+            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree,
+                    DocumentsContract.getDocumentId(parent));
+            try (android.database.Cursor c = ctx.getContentResolver().query(children, new String[]{
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+                while (c != null && c.moveToNext()) {
+                    String display = c.getString(1);
+                    if (display == null) continue;
+                    if (display.equals(name) || display.replaceAll("\\([0-9]+\\)", "").trim().equals(name))
+                        return DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
+                }
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
     public static Uri find(Context ctx, String name) {
         Uri tree = tree(ctx);
         if (tree == null || name == null || name.isEmpty()) return null;
