@@ -104,6 +104,8 @@ public final class Downloader {
         public volatile String blocked;
         /** True when the link is a playlist, so done/total are segments, not bytes. */
         public boolean hls;
+        /** Cancelled by the user: out of the list at once, the worker still has to let go of it. */
+        public volatile boolean hidden;
         /** Bytes written so far (for both kinds of job) and the measured speed. */
         public volatile long bytes;
         public volatile long speedBps;
@@ -127,6 +129,7 @@ public final class Downloader {
     /** Set while the player is on screen: downloads wait instead of taking a second connection. */
     private static final java.util.Map<Object, Long> players = new java.util.HashMap<>();
     private static boolean transfer;
+    private volatile Job transferring;
     public static synchronized void claimPlayback(Object owner) { players.put(owner, System.currentTimeMillis()); }
     public static synchronized void releasePlayback(Object owner) { players.remove(owner); }
     public static synchronized boolean readyForPlayback() { return !transfer; }
@@ -409,13 +412,38 @@ public final class Downloader {
         }
     }
 
+    /**
+     * Cancel takes the job out of the queue there and then and deletes what it had written, so a
+     * waiting row cannot sit in the list doing nothing when the user told it to stop.
+     */
     public void cancel(String id) {
-        for (Job j : jobs) {
-            if (j.id.equals(id)) {
-                j.cancelRequested = true;
-                if (j.state == QUEUED) { j.state = CANCELED; notifyChanged(); save(); }
-            }
+        Job found = null;
+        for (Job j : jobs) if (j.id.equals(id)) found = j;
+        if (found == null) return;
+        boolean wasMoving = found.state == RUNNING || transferring == found;
+        found.cancelRequested = true;
+        found.pauseRequested = false;
+        found.hidden = true;
+        found.state = CANCELED;
+        // a job the worker is inside is left to close itself; anything else leaves the queue now
+        if (!wasMoving) {
+            jobs.remove(found);
+            deleteQuietly(new File(found.file.getAbsolutePath() + ".part"));
+            deleteQuietly(new File(found.file.getAbsolutePath() + ".idx"));
         }
+        notifyChanged();
+        save();
+    }
+
+    /** The rows the list shows: a cancelled row is gone even while the worker still closes it. */
+    public List<Job> visibleJobs() {
+        List<Job> out = new ArrayList<>();
+        for (Job j : jobs) if (!j.hidden) out.add(j);
+        return out;
+    }
+
+    private static void deleteQuietly(File f) {
+        try { if (f != null && f.exists()) f.delete(); } catch (Exception ignored) { }
     }
 
     public void retry(String id) {
@@ -550,6 +578,7 @@ public final class Downloader {
         if (j.pauseRequested) { endTransfer(); j.state = PAUSED; notifyChanged(); return false; }
         if (j.cancelRequested) { endTransfer(); j.state = CANCELED; notifyChanged(); return false; }
         j.state = RUNNING;
+        transferring = j;
         notifyChanged();
         save();
         notifyProgress(j);
@@ -595,7 +624,14 @@ public final class Downloader {
             save();
             return false;
         } finally {
+            transferring = null;
             endTransfer();
+            if (j.cancelRequested) {
+                jobs.remove(j);
+                deleteQuietly(new File(j.file.getAbsolutePath() + ".part"));
+                deleteQuietly(new File(j.file.getAbsolutePath() + ".idx"));
+                save();
+            }
             clearNotification();
             notifyChanged();
         }
@@ -872,6 +908,8 @@ public final class Downloader {
     // part file so a download paused for playback carries on instead of starting over.
 
     private boolean runHls(Job j, String target) throws Exception {
+        // a link that turns out to be a playlist counts as segments from here on, whatever the url said
+        j.hls = true;
         String playlistUrl = target;
         String text = fetchText(playlistUrl, j);
         String variant = pickVariantFor(text, j.quality);

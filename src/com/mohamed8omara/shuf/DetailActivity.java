@@ -418,9 +418,14 @@ public class DetailActivity extends Activity {
             if (key.matches("[0-9]{1,3}") && e.num > 0) display += "  " + String.format(java.util.Locale.ROOT,"S%02dE%02d", Integer.parseInt(key), e.num);
             if (key.matches("[0-9]{1,3}")) {
                 String seriesName = name == null ? "" : name;
-                e.downloadName = (seriesName.isEmpty() ? "" : seriesName + " ")
-                        + String.format(java.util.Locale.ROOT, "S%02dE%02d", Integer.parseInt(key), Math.max(1, e.num))
-                        + (e.name == null || e.name.isEmpty() ? "" : " — " + e.name);
+                String ep = String.format(java.util.Locale.ROOT, "S%02dE%02d", Integer.parseInt(key), Math.max(1, e.num));
+                String head = seriesName.isEmpty() ? ep : seriesName + " " + ep;
+                String title = e.name == null ? "" : e.name.trim();
+                // the server often names the episode after the series and the number, so appending
+                // it again gave "حي محتمل S01E25 — حي محتمل S01E25"
+                if (title.isEmpty() || title.equalsIgnoreCase(head) || title.equalsIgnoreCase(ep)) e.downloadName = head;
+                else if (title.contains(ep)) e.downloadName = title;
+                else e.downloadName = head + " — " + title;
             }
             String badge = Downloader.badge(this, e.url);
             if (badge == null) {

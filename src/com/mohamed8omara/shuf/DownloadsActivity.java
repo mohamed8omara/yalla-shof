@@ -116,15 +116,15 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
 
     private void refresh() {
         adapter.notifyDataSetChanged();
-        empty.setVisibility(dl.jobs().isEmpty() ? View.VISIBLE : View.GONE);
+        empty.setVisibility(dl.visibleJobs().isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     private class Adapter extends BaseAdapter {
-        @Override public int getCount() { return dl.jobs().size(); }
-        @Override public Object getItem(int i) { return dl.jobs().get(i); }
+        @Override public int getCount() { return dl.visibleJobs().size(); }
+        @Override public Object getItem(int i) { return dl.visibleJobs().get(i); }
         @Override public long getItemId(int i) { return i; }
         @Override public View getView(int i, View v, ViewGroup p) {
-            final Downloader.Job j = dl.jobs().get(i);
+            final Downloader.Job j = dl.visibleJobs().get(i);
             LinearLayout row = new LinearLayout(DownloadsActivity.this);
             row.setOrientation(LinearLayout.VERTICAL);
             row.setBackgroundResource(R.drawable.bg_card);
@@ -224,9 +224,16 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
     private String sizeText(Downloader.Job j) {
         if (j.state != Downloader.RUNNING && j.state != Downloader.PAUSED) return "";
         StringBuilder out = new StringBuilder();
-        if (j.hls && j.total > 0) out.append(" · ").append(getString(R.string.dl_segments, j.done, j.total));
-        if (!j.hls && j.total > 0) out.append(" · ").append(mb(j.bytes)).append(" ").append(getString(R.string.dl_of)).append(" ").append(mb(j.total));
-        else if (!j.hls && j.bytes > 0) out.append(" · ").append(mb(j.bytes));
+        if (j.hls) {
+            // a playlist is counted in parts: "الجزء 3 من 20" is the honest number
+            if (j.total > 0) out.append(" · ").append(getString(R.string.dl_segments,
+                    Math.max(0, j.done), Math.max(0, j.total)));
+            if (j.bytes > 0) out.append(" · ").append(mb(j.bytes));
+        } else if (j.total > 0 && j.total >= j.bytes) {
+            out.append(" · ").append(mb(j.bytes)).append(" ").append(getString(R.string.dl_of)).append(" ").append(mb(j.total));
+        } else if (j.bytes > 0) {
+            out.append(" · ").append(mb(j.bytes));
+        }
         if (j.speedBps > 0 && j.state == Downloader.RUNNING) {
             out.append(" · ").append(mb(j.speedBps)).append("/").append(getString(R.string.sec));
             if (!j.hls && j.total > j.bytes) {
