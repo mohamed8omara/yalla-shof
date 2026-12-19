@@ -216,6 +216,9 @@
     <string name="sec">ث</string>
     <string name="dl_left">فاضل %1$s</string>
     <string name="dl_segments">الجزء %1$d من %2$d</string>
+    <string name="dl_loaded_mb">اتحمّل %1$s ميجا</string>
+    <string name="dl_loaded_of">اتحمّل %1$s من %2$s ميجا</string>
+    <string name="dl_bg_running">التحميل شغال في الخلفية — هيكمّل حتى لو خرجت من التطبيق.</string>
     <string name="dl_select_all">تحديد الكل</string>
     <string name="dl_selected_n">%1$s محدد</string>
     <string name="dl_sel_exit">إنهاء التحديد</string>

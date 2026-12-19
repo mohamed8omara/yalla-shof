@@ -363,24 +363,38 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         }
         if (j.state != Downloader.RUNNING && j.state != Downloader.PAUSED && j.state != Downloader.QUEUED) return "";
         StringBuilder out = new StringBuilder();
+        long loaded = loadedBytes(j);
         if (j.hls) {
             // a playlist is counted in parts, and the count starts at one: "الجزء 1 من 20"
             if (j.total > 0) out.append(" · ").append(getString(R.string.dl_segments,
                     partNo(j), Math.max(0, j.total)));
-            if (j.bytes > 0) out.append(" · ").append(mb(j.bytes));
-        } else if (j.total > 0 && j.total >= j.bytes) {
-            out.append(" · ").append(mb(j.bytes)).append(" ").append(getString(R.string.dl_of)).append(" ").append(mb(j.total));
-        } else if (j.bytes > 0) {
-            out.append(" · ").append(mb(j.bytes));
+            if (loaded > 0) out.append(" · ").append(getString(R.string.dl_loaded_mb, num(loaded)));
+        } else if (j.total > 0 && j.total >= loaded) {
+            out.append(" · ").append(getString(R.string.dl_loaded_of, num(loaded), num(j.total)));
+        } else if (loaded > 0) {
+            out.append(" · ").append(getString(R.string.dl_loaded_mb, num(loaded)));
         }
         if (j.speedBps > 0 && j.state == Downloader.RUNNING) {
-            out.append(" · ").append(mb(j.speedBps)).append("/").append(getString(R.string.sec));
+            out.append(" · ").append(num(j.speedBps)).append("/").append(getString(R.string.sec));
             if (!j.hls && j.total > j.bytes) {
                 long left = (j.total - j.bytes) / j.speedBps;
                 out.append(" · ").append(getString(R.string.dl_left, clock(left)));
             }
         }
         return out.toString();
+    }
+
+    /** How much has actually been written so far, across every part and every resume. */
+    private long loadedBytes(Downloader.Job j) {
+        if (!j.hls) return Math.max(j.bytes, j.done);
+        java.io.File part = j.file == null ? null : new java.io.File(j.file.getAbsolutePath() + ".part");
+        long len = part != null && part.isFile() ? part.length() : 0;
+        return len > 0 ? len : j.bytes;
+    }
+
+    /** A size in megabytes, digits only, for the sentences that already say «ميجا». */
+    private String num(long bytes) {
+        return Ui.arabic(String.format(java.util.Locale.ROOT, "%.1f", bytes / (1024.0 * 1024.0)));
     }
 
     private String clock(long seconds) {

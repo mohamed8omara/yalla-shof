@@ -578,12 +578,17 @@ public final class Downloader {
             } finally {
                 synchronized (Downloader.this) {
                     running = false;
-                    for (Job j : jobs) if (j.state == QUEUED) { startWorker(); break; }
+                    boolean more = false;
+                    for (Job j : jobs) if (j.state == QUEUED) { more = true; break; }
+                    if (more) startWorker();
+                    else DownloadService.stop(ctx);
                 }
                 notifyChanged();
             }
         }, "shuf-download");
         worker.start();
+        // the transfer has to outlive the screen: only a foreground service keeps it going
+        DownloadService.start(ctx);
     }
 
     private boolean runJob(Job j) {
@@ -869,8 +874,8 @@ public final class Downloader {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(target).openConnection();
-            c.setConnectTimeout(10000);
-            c.setReadTimeout(10000);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);   // a slow panel can take a while between bytes
             c.setRequestProperty("User-Agent", UA);
             c.setRequestProperty("Accept-Encoding", "identity");
             if (j.cookieHdr != null) c.setRequestProperty("Cookie", j.cookieHdr);
