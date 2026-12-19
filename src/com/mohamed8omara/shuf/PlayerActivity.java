@@ -65,6 +65,7 @@ public class PlayerActivity extends Activity {
 
     private String url, name, sourceId, key, streamId, artwork;
     private boolean vod, episode;
+    private boolean counted;
     private String externalSub;
     private long savedWatching, lastWrite, resumeAt;
     private final List<String> candidates = new ArrayList<>();
@@ -1048,6 +1049,7 @@ public class PlayerActivity extends Activity {
         else if (duration <= 0 || position < 1000) return;
         savedWatching = position;
         store.saveWatching(sourceId, key, url, name, artwork, episode, position);
+        if (key != null && !counted) { counted = true; store.bumpViews(key); }
     }
 
     @Override

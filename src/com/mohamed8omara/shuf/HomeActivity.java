@@ -2,92 +2,692 @@ package com.mohamed8omara.shuf;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.os.Bundle;
 import android.graphics.Typeface;
+import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
+
 import java.text.DateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
+/**
+ * The home screen, first screen of the redesigned look: a hero with the app's own branding, four
+ * coloured shortcuts, a rail of every section with its count, rows of posters, and a bottom bar.
+ * Everything here opens a screen that already exists; nothing is a placeholder button.
+ */
 public class HomeActivity extends Activity {
+    private static final int NAV = 0, NAV_LIVE = 1, NAV_MOVIES = 2, NAV_SERIES = 3, NAV_SETTINGS = 4;
+
     private Store store;
     private Source source;
+    private Store.Playlist playlist;
+    private LinearLayout rail;
+    private LinearLayout heroBox;
+    private LinearLayout rows;
+    private LinearLayout nav;
     private TextView expiry;
+    private boolean loading;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        setContentView(R.layout.activity_home);
+        Ui.tint(getWindow());
         store = Store.get(this);
         source = store.source(getIntent().getStringExtra(ChannelsActivity.EXTRA_SOURCE));
         if (source == null) { finish(); return; }
-        LinearLayout content = findViewById(R.id.home_content);
-        LinearLayout tools = row();
-        LinearLayout.LayoutParams toolsParams = new LinearLayout.LayoutParams(-1, dp(44));
-        content.addView(tools, toolsParams);
-        tools.addView(iconButton(R.drawable.ic_search, R.string.search, v -> {
-            Intent i = new Intent(this, SearchActivity.class);
-            i.putExtra("source", source.id);
-            startActivity(i);
-        }), new LinearLayout.LayoutParams(dp(44), -1));
-        tools.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        tools.addView(iconButton(R.drawable.ic_back, R.string.back, v -> finish()), new LinearLayout.LayoutParams(dp(44), -1));
-        ImageView brand = symbol(R.drawable.ic_logo, R.color.accent);
-        content.addView(brand, new LinearLayout.LayoutParams(dp(44), dp(36)));
-        TextView title = text(R.string.app_name, 26, R.color.text);
-        title.setTypeface(null, Typeface.BOLD);
-        content.addView(title);
-        TextView plan = text(0, 14, R.color.text_dim);
-        String label = source.name == null ? "" : source.name.trim();
-        if (!label.isEmpty() && !label.equals(source.username) && !label.equals(source.password) && !label.contains("://")) {
-            plan.setText(label);
-            plan.setMaxLines(2);
-            content.addView(plan);
-        }
-        expiry = text(0, 12, R.color.text_dim);
-        content.addView(expiry);
-        refreshExpiry();
-        addContinueRow(content);
-        addCard(content, R.string.home_live_008, R.drawable.ic_tv, 0);
-        addCard(content, R.string.home_movies, R.drawable.ic_movie_home, 1);
-        addCard(content, R.string.home_series, R.drawable.ic_series_home, 3);
-        addDownloadCard(content);
-        LinearLayout first = row(), second = row();
-        addActions(content, first, R.string.settings, R.drawable.ic_settings, v -> startActivity(new Intent(this, SettingsActivity.class)),
-                R.string.home_reload_008, R.drawable.ic_refresh, v -> open(0, true));
-        addActions(content, second, R.string.home_fav, R.drawable.ic_star_outline, v -> openFavorites(),
-                R.string.home_exit_008, R.drawable.ic_exit_home, v -> finishAffinity());
+        setContentView(build());
+        playlist = store.loadPlaylist(source.id);
+        rebuild();
+        if (playlist == null) loadInBackground();
         checkSource();
     }
 
-    @Override protected void onResume() { super.onResume(); if (expiry != null) refreshExpiry(); }
+    @Override protected void onResume() {
+        super.onResume();
+        playlist = store.loadPlaylist(source.id);
+        rebuild();
+    }
+
+    // ------------------------------------------------------------------ shell
+
+    private View build() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundResource(R.drawable.bg_home_bg);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        root.addView(header(), new LinearLayout.LayoutParams(-1, dp(52)));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setPadding(dp(14), dp(10), dp(14), dp(74));
+        scroll.addView(inner, new LinearLayout.LayoutParams(-1, -2));
+
+        heroBox = new LinearLayout(this);
+        heroBox.setOrientation(LinearLayout.VERTICAL);
+        inner.addView(heroBox, margin(-1, -2, 6));
+
+        // four coloured shortcuts, two by two
+        LinearLayout first = new LinearLayout(this);
+        first.setOrientation(LinearLayout.HORIZONTAL);
+        inner.addView(first, margin(-1, dp(74), 12));
+        LinearLayout second = new LinearLayout(this);
+        second.setOrientation(LinearLayout.HORIZONTAL);
+        inner.addView(second, margin(-1, dp(74), 8));
+
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -1, 1f);
+        first.addView(section(R.string.home_movies, R.drawable.ic_movie_home, R.drawable.bg_sec_red,
+                v -> open(1, false)), half);
+        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, -1, 1f);
+        half2.setMarginStart(dp(8));
+        first.addView(section(R.string.home_series, R.drawable.ic_series_home, R.drawable.bg_sec_purple,
+                v -> open(3, false)), half2);
+        LinearLayout.LayoutParams half3 = new LinearLayout.LayoutParams(0, -1, 1f);
+        second.addView(section(R.string.home_live_008, R.drawable.ic_tv, R.drawable.bg_sec_orange,
+                v -> open(0, false)), half3);
+        LinearLayout.LayoutParams half4 = new LinearLayout.LayoutParams(0, -1, 1f);
+        half4.setMarginStart(dp(8));
+        second.addView(section(R.string.tv_channels, R.drawable.ic_tv, R.drawable.bg_sec_green,
+                v -> open(0, false)), half4);
+
+        // rail on the right, rows on its left
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.HORIZONTAL);
+        inner.addView(body, margin(-1, -2, 14));
+
+        rail = new LinearLayout(this);
+        rail.setOrientation(LinearLayout.VERTICAL);
+        body.addView(rail, new LinearLayout.LayoutParams(dp(94), -2));
+
+        rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams rowsParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        rowsParams.setMarginStart(dp(10));
+        body.addView(rows, rowsParams);
+
+        nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.setBackgroundResource(R.drawable.bg_home_card);
+        root.addView(nav, new LinearLayout.LayoutParams(-1, dp(58)));
+        return root;
+    }
+
+    /** Fixed header: search and refresh on the right, the wordmark in the middle, settings left. */
+    private View header() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(14), dp(8), dp(14), dp(6));
+
+        bar.addView(iconButton(R.drawable.ic_search, R.string.search, v -> {
+            Intent i = new Intent(this, SearchActivity.class);
+            i.putExtra("source", source.id);
+            startActivity(i);
+        }), new LinearLayout.LayoutParams(dp(38), dp(38)));
+        LinearLayout.LayoutParams refreshParams = new LinearLayout.LayoutParams(dp(38), dp(38));
+        refreshParams.setMarginStart(dp(8));
+        bar.addView(iconButton(R.drawable.ic_refresh, R.string.home_reload_008, v -> {
+            playlist = null;
+            rebuild();
+            loadInBackground();
+        }), refreshParams);
+
+        LinearLayout mark = new LinearLayout(this);
+        mark.setOrientation(LinearLayout.HORIZONTAL);
+        mark.setGravity(Gravity.CENTER);
+        bar.addView(mark, new LinearLayout.LayoutParams(0, -2, 1f));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.ic_logo);
+        logo.setColorFilter(getColor(R.color.accent));
+        mark.addView(logo, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        TextView word = text(R.string.app_name, 18, R.color.text);
+        word.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams wordParams = new LinearLayout.LayoutParams(-2, -2);
+        wordParams.setMarginStart(dp(6));
+        mark.addView(word, wordParams);
+
+        bar.addView(iconButton(R.drawable.ic_settings, R.string.settings,
+                v -> startActivity(new Intent(this, SettingsActivity.class))),
+                new LinearLayout.LayoutParams(dp(38), dp(38)));
+        return bar;
+    }
 
     /**
-     * Straight into the saved list: films, series and channels together, which is the tab that
-     * reads the favourite store for every kind of item. (The old version opened the films tab on
-     * a favourite category, so it showed an empty list unless the user had saved films.)
+     * A slider of the first few titles the panel returns: artwork, kind, name, and one golden
+     * button. Dots under it follow the page the user is on.
      */
+    private void buildHero(List<Channel> films, List<Channel> series) {
+        if (heroBox == null) return;
+        heroBox.removeAllViews();
+        List<Channel> picks = new ArrayList<>();
+        for (Channel c : series) if (c.logo != null && !c.logo.isEmpty()) { picks.add(c); if (picks.size() == 2) break; }
+        for (Channel c : films) if (c.logo != null && !c.logo.isEmpty()) { picks.add(c); if (picks.size() == 4) break; }
+        if (picks.isEmpty()) {
+            for (Channel c : series) { picks.add(c); if (picks.size() == 2) break; }
+            for (Channel c : films) { picks.add(c); if (picks.size() == 4) break; }
+        }
+
+        final HorizontalScrollView slider = new HorizontalScrollView(this);
+        slider.setHorizontalScrollBarEnabled(false);
+        slider.setClipToPadding(false);
+        LinearLayout pages = new LinearLayout(this);
+        pages.setOrientation(LinearLayout.HORIZONTAL);
+        pages.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        slider.addView(pages, new LinearLayout.LayoutParams(-2, -2));
+        heroBox.addView(slider, new LinearLayout.LayoutParams(-1, dp(178)));
+
+        final LinearLayout dots = new LinearLayout(this);
+        dots.setOrientation(LinearLayout.HORIZONTAL);
+        dots.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(-1, dp(18));
+        dotParams.topMargin = dp(6);
+        heroBox.addView(dots, dotParams);
+
+        if (picks.isEmpty()) {
+            pages.addView(slidePage(null), new LinearLayout.LayoutParams(dp(316), -1));
+            return;
+        }
+        for (int i = 0; i < picks.size(); i++) {
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(dp(316), -1);
+            if (i > 0) pp.setMarginEnd(dp(10));
+            pages.addView(slidePage(picks.get(i)), pp);
+            View dot = new View(this);
+            dot.setBackgroundResource(i == 0 ? R.drawable.bg_dot_on : R.drawable.bg_dot_off);
+            LinearLayout.LayoutParams dp2 = new LinearLayout.LayoutParams(dp(7), dp(7));
+            dp2.setMarginStart(dp(4));
+            dp2.setMarginEnd(dp(4));
+            dots.addView(dot, dp2);
+        }
+        final int count = picks.size();
+        slider.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+            @Override public void onScrollChange(View v, int x, int y, int oldX, int oldY) {
+                int page = Math.round((float) x / dp(326));
+                if (page < 0) page = 0;
+                if (page >= count) page = count - 1;
+                for (int i = 0; i < dots.getChildCount(); i++)
+                    dots.getChildAt(i).setBackgroundResource(i == page ? R.drawable.bg_dot_on : R.drawable.bg_dot_off);
+            }
+        });
+    }
+
+    /** One page of the slider. A null item is the plain branded banner. */
+    private View slidePage(final Channel item) {
+        android.widget.FrameLayout page = new android.widget.FrameLayout(this);
+        page.setBackgroundResource(R.drawable.bg_hero_home);
+
+        if (item != null && item.logo != null && !item.logo.isEmpty()) {
+            ImageView art = new ImageView(this);
+            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            page.addView(art, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            ImageLoader.get().load(item.logo, art, R.drawable.bg_hero_home);
+        }
+        View scrim = new View(this);
+        scrim.setBackgroundResource(R.drawable.bg_hero_scrim);
+        page.addView(scrim, new android.widget.FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setGravity(Gravity.BOTTOM);
+        body.setPadding(dp(14), dp(12), dp(14), dp(14));
+        page.addView(body, new android.widget.FrameLayout.LayoutParams(-1, -1));
+
+        if (item != null) {
+            TextView kind = text(item.series ? R.string.home_series : item.vod ? R.string.home_movies : R.string.home_live_008, 11, R.color.accent);
+            kind.setGravity(Gravity.START);
+            body.addView(kind);
+            TextView name = text(0, 20, R.color.text);
+            name.setText(item.name);
+            name.setTypeface(null, Typeface.BOLD);
+            name.setGravity(Gravity.START);
+            name.setMaxLines(1);
+            body.addView(name);
+            TextView watch = new TextView(this);
+            watch.setText(R.string.watch_now);
+            watch.setTextSize(12);
+            watch.setTypeface(null, Typeface.BOLD);
+            watch.setTextColor(getColor(R.color.accent_ink));
+            watch.setGravity(Gravity.CENTER);
+            watch.setBackgroundResource(R.drawable.bg_rail_selected);
+            watch.setPadding(dp(14), 0, dp(14), 0);
+            watch.setOnClickListener(v -> openItem(item));
+            LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-2, dp(34));
+            wp.topMargin = dp(8);
+            body.addView(watch, wp);
+        } else {
+            TextView name = text(R.string.app_name, 20, R.color.text);
+            name.setTypeface(null, Typeface.BOLD);
+            name.setGravity(Gravity.START);
+            body.addView(name);
+            expiry = text(0, 11, R.color.accent);
+            expiry.setGravity(Gravity.START);
+            body.addView(expiry);
+            refreshExpiry();
+        }
+        return page;
+    }
+
+    /** One coloured shortcut: icon, title, and how many items it holds. */
+    private View section(int label, int icon, int background, View.OnClickListener click) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackgroundResource(background);
+        card.setPadding(dp(12), 0, dp(12), 0);
+        card.setFocusable(true);
+        card.setOnClickListener(click);
+        card.setContentDescription(getString(label));
+
+        ImageView glyph = new ImageView(this);
+        glyph.setImageResource(icon);
+        glyph.setColorFilter(0xFFFFFFFF);
+        card.addView(glyph, new LinearLayout.LayoutParams(dp(28), dp(28)));
+
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1f);
+        p.setMarginStart(dp(9));
+        card.addView(labels, p);
+        TextView title = text(label, 14, R.color.text);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setGravity(Gravity.START);
+        title.setTextColor(0xFFFFFFFF);
+        labels.addView(title);
+        TextView count = text(0, 11, R.color.text_dim);
+        count.setTextColor(0xCCFFFFFF);
+        count.setGravity(Gravity.START);
+        count.setTag("count:" + label);
+        labels.addView(count);
+        Ui.focusLift(card, 1.01f);
+        return card;
+    }
+
+    private TextView chip(int label, int icon) {
+        TextView v = new TextView(this);
+        v.setText(label);
+        v.setTextSize(11);
+        v.setTextColor(getColor(R.color.text));
+        v.setGravity(Gravity.CENTER);
+        v.setBackgroundResource(R.drawable.bg_home_action);
+        v.setPadding(dp(10), 0, dp(10), 0);
+        return v;
+    }
+
+    // ------------------------------------------------------------------ data
+
+    private void rebuild() {
+        if (rail == null) return;
+        Set<String> favs = store.favorites();
+        int movies = 0, series = 0, live = 0;
+        List<Channel> filmList = new ArrayList<>(), seriesList = new ArrayList<>(), liveList = new ArrayList<>();
+        if (playlist != null) {
+            for (Channel c : playlist.channels) {
+                if (c.series) { series++; seriesList.add(c); }
+                else if (c.vod) { movies++; filmList.add(c); }
+                else { live++; liveList.add(c); }
+            }
+        }
+        int favCount = 0;
+        if (playlist != null) for (Channel c : playlist.channels) if (favs.contains(source.id + "|" + c.key())) favCount++;
+
+        rail.removeAllViews();
+        railRow(R.string.home_movies, movies, R.drawable.ic_movie_home, v -> open(1, false), true);
+        railRow(R.string.home_series, series, R.drawable.ic_series_home, v -> open(3, false), false);
+        railRow(R.string.home_live_008, live, R.drawable.ic_tv, v -> open(0, false), false);
+        railRow(R.string.tv_channels, live, R.drawable.ic_tv, v -> open(0, false), false);
+        railRow(R.string.home_fav, favCount, R.drawable.ic_star_outline, v -> openFavorites(), false);
+        railRow(R.string.downloads, Downloader.get(this).jobs().size(), R.drawable.ic_download,
+                v -> startActivity(new Intent(this, DownloadsActivity.class)), false);
+        railRow(R.string.settings, -1, R.drawable.ic_settings, v -> startActivity(new Intent(this, SettingsActivity.class)), false);
+        railRow(R.string.about_app, -1, R.drawable.ic_info, v -> about(), false);
+
+        rows.removeAllViews();
+        addPosterRow("\uD83D\uDD25", R.string.most_watched, mostWatched(filmList, seriesList), -1);
+        addPosterRow("\u25B6", R.string.continue_watching, continueItems(), -1);
+        addPosterRow("\uD83C\uDFAC", R.string.home_movies, filmList, 1);
+        addPosterRow("\uD83D\uDCFA", R.string.home_series, seriesList, 3);
+        addPromo();
+
+        buildNav();
+        buildHero(filmList, seriesList);
+        setCounts(movies, series, live, favCount);
+    }
+
+    private void setCounts(int movies, int series, int live, int favs) {
+        View root = getWindow().getDecorView();
+        tag(root, R.string.home_movies, movies);
+        tag(root, R.string.home_series, series);
+        tag(root, R.string.home_live_008, live);
+        tag(root, R.string.tv_channels, live);
+        tag(root, R.string.home_fav, favs);
+    }
+
+    private void tag(View v, int label, int count) {
+        if (v == null) return;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) tag(g.getChildAt(i), label, count);
+            return;
+        }
+        Object t = v.getTag();
+        if (t instanceof String && ((String) t).equals("count:" + label) && v instanceof TextView) {
+            ((TextView) v).setText(String.valueOf(count));
+        }
+    }
+
+    private List<Channel> continueItems() {
+        List<Channel> out = new ArrayList<>();
+        String key = store.lastWatchKey(source.id);
+        if (key == null) return out;
+        for (Channel c : store.watchingEpisodes(source.id)) if (key.equals(c.key())) { out.add(c); return out; }
+        if (playlist != null) for (Channel c : playlist.channels) if (key.equals(c.key())) { out.add(c); return out; }
+        return out;
+    }
+
+    /** Real ranking: the titles this device has actually played, most played first. */
+    private List<Channel> mostWatched(List<Channel> films, List<Channel> series) {
+        List<Channel> all = new ArrayList<>(films);
+        all.addAll(series);
+        List<Channel> played = new ArrayList<>();
+        for (Channel c : all) if (store.views(c.key()) > 0) played.add(c);
+        java.util.Collections.sort(played, new java.util.Comparator<Channel>() {
+            @Override public int compare(Channel a, Channel b) {
+                return Long.compare(store.views(b.key()), store.views(a.key()));
+            }
+        });
+        return played;
+    }
+
+    /** The closing banner: the app's own words and its own artwork, nothing borrowed. */
+    private void addPromo() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_promo);
+        card.setPadding(dp(14), dp(14), dp(14), dp(14));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(16);
+        rows.addView(card, p);
+
+        LinearLayout text = new LinearLayout(this);
+        text.setOrientation(LinearLayout.VERTICAL);
+        card.addView(text, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView title = text(R.string.promo_title, 12.5f, R.color.text);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setGravity(Gravity.START);
+        title.setMaxLines(2);
+        text.addView(title);
+        TextView sub = text(R.string.promo_sub, 10.5f, R.color.text_dim);
+        sub.setGravity(Gravity.START);
+        sub.setMaxLines(2);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
+        sp.topMargin = dp(4);
+        text.addView(sub, sp);
+
+        for (int i = 0; i < 2; i++) {
+            View art = new View(this);
+            art.setBackgroundResource(R.drawable.bg_poster_placeholder);
+            LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(dp(42), dp(58));
+            ap.setMarginStart(dp(8));
+            card.addView(art, ap);
+        }
+    }
+
+    private List<Channel> recent(List<Channel> films, List<Channel> series) {
+        List<Channel> out = new ArrayList<>();
+        long now = System.currentTimeMillis() / 1000L;
+        List<Channel> all = new ArrayList<>(films);
+        all.addAll(series);
+        for (Channel c : all) if (c.addedAt > 0 && c.addedAt <= now && c.addedAt >= now - 30 * 86400L) out.add(c);
+        return out;
+    }
+
+    private void railRow(int label, int count, int icon, View.OnClickListener click, boolean selected) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.HORIZONTAL);
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setBackgroundResource(selected ? R.drawable.bg_rail_selected : R.drawable.bg_home_action);
+        item.setPadding(dp(7), dp(8), dp(7), dp(8));
+        item.setFocusable(true);
+        item.setOnClickListener(click);
+        item.setContentDescription(getString(label));
+
+        ImageView glyph = new ImageView(this);
+        glyph.setImageResource(icon);
+        glyph.setColorFilter(selected ? getColor(R.color.accent_ink) : getColor(R.color.accent));
+        item.addView(glyph, new LinearLayout.LayoutParams(dp(15), dp(15)));
+
+        TextView name = text(label, 10.5f, selected ? R.color.accent_ink : R.color.text);
+        name.setGravity(Gravity.START);
+        name.setMaxLines(2);
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, -2, 1f);
+        np.setMarginStart(dp(5));
+        item.addView(name, np);
+
+        if (count >= 0) {
+            TextView badge = text(0, 10, selected ? R.color.accent_ink : R.color.text_dim);
+            badge.setText(String.valueOf(count));
+            item.addView(badge);
+        }
+        ImageView chevron = new ImageView(this);
+        chevron.setImageResource(R.drawable.ic_chevron_left);
+        chevron.setColorFilter(selected ? getColor(R.color.accent_ink) : getColor(R.color.text_dim));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(11), dp(11));
+        cp.setMarginStart(dp(3));
+        item.addView(chevron, cp);
+
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(6);
+        rail.addView(item, p);
+    }
+
+    private void addPosterRow(String emoji, int label, List<Channel> items, final int tab) {
+        if (items.isEmpty()) return;
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+        hp.topMargin = dp(12);
+        rows.addView(head, hp);
+
+        TextView mark = text(0, 12, R.color.accent);
+        mark.setText(emoji);
+        head.addView(mark);
+        TextView title = text(label, 13, R.color.text);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setGravity(Gravity.START);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1f);
+        tp.setMarginStart(dp(5));
+        head.addView(title, tp);
+        if (tab >= 0) {
+            TextView more = text(R.string.more, 11, R.color.text_dim);
+            more.setText(getString(R.string.more) + "  \u2190");
+            more.setOnClickListener(v -> open(tab, false));
+            head.addView(more);
+        }
+
+        HorizontalScrollView scroller = new HorizontalScrollView(this);
+        scroller.setHorizontalScrollBarEnabled(false);
+        scroller.setClipToPadding(false);
+        LinearLayout line = new LinearLayout(this);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        scroller.addView(line, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
+        sp.topMargin = dp(6);
+        rows.addView(scroller, sp);
+
+        int shown = 0;
+        for (Channel c : items) {
+            if (shown++ >= 12) break;
+            line.addView(posterCard(c), margin(dp(94), dp(158), 12, true));
+        }
+    }
+
+    private View posterCard(final Channel c) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setFocusable(true);
+        card.setOnClickListener(v -> openItem(c));
+        card.setContentDescription(c.name);
+
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        card.addView(frame, new LinearLayout.LayoutParams(-1, dp(126)));
+        ImageView poster = new ImageView(this);
+        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        frame.addView(poster, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        poster.setBackgroundResource(R.drawable.bg_poster_placeholder);
+        if (c.logo != null && !c.logo.isEmpty()) ImageLoader.get().load(c.logo, poster, R.drawable.bg_poster_placeholder);
+
+        ImageView play = new ImageView(this);
+        play.setImageResource(R.drawable.ic_play_triangle);
+        play.setColorFilter(getColor(R.color.accent_ink));
+        play.setBackgroundResource(R.drawable.bg_play_circle);
+        play.setPadding(dp(7), dp(7), dp(7), dp(7));
+        android.widget.FrameLayout.LayoutParams playParams =
+                new android.widget.FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER);
+        play.setOnClickListener(v -> openItem(c));
+        frame.addView(play, playParams);
+
+        ImageView heart = overlay(R.drawable.ic_heart_outline);
+        android.widget.FrameLayout.LayoutParams heartParams =
+                new android.widget.FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP | Gravity.START);
+        heartParams.setMargins(dp(8), dp(8), 0, 0);
+        frame.addView(heart, heartParams);
+        heart.setOnClickListener(v -> { store.toggleFavorite(source.id, c.key()); rebuild(); });
+
+        ImageView download = overlay(R.drawable.ic_download);
+        android.widget.FrameLayout.LayoutParams dlParams =
+                new android.widget.FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP | Gravity.END);
+        dlParams.setMargins(0, dp(8), dp(8), 0);
+        frame.addView(download, dlParams);
+        download.setOnClickListener(v -> DownloadSelection.enqueue(this, java.util.Collections.singletonList(c)));
+
+        TextView name = text(0, 10, R.color.text);
+        name.setText(c.name);
+        name.setMaxLines(2);
+        name.setGravity(Gravity.START);
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(-1, -2);
+        nameParams.topMargin = dp(4);
+        card.addView(name, nameParams);
+        return card;
+    }
+
+    private ImageView overlay(int icon) {
+        ImageView v = new ImageView(this);
+        v.setImageResource(icon);
+        v.setColorFilter(getColor(R.color.accent));
+        v.setBackgroundResource(R.drawable.bg_overlay_button);
+        v.setPadding(dp(9), dp(9), dp(9), dp(9));
+        return v;
+    }
+
+    private void buildNav() {
+        nav.removeAllViews();
+        navItem(NAV, R.string.home_nav, R.drawable.ic_home, v -> { });
+        navItem(NAV_LIVE, R.string.home_live_008, R.drawable.ic_tv, v -> open(0, false));
+        navItem(NAV_MOVIES, R.string.home_movies, R.drawable.ic_movie_home, v -> open(1, false));
+        navItem(NAV_SERIES, R.string.home_series, R.drawable.ic_series_home, v -> open(3, false));
+        navItem(NAV_SETTINGS, R.string.settings, R.drawable.ic_settings,
+                v -> startActivity(new Intent(this, SettingsActivity.class)));
+    }
+
+    private void navItem(int which, int label, int icon, View.OnClickListener click) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        item.setFocusable(true);
+        item.setOnClickListener(click);
+        item.setContentDescription(getString(label));
+        boolean on = which == NAV;
+        ImageView glyph = new ImageView(this);
+        glyph.setImageResource(icon);
+        glyph.setColorFilter(getColor(on ? R.color.accent : R.color.text_dim));
+        item.addView(glyph, new LinearLayout.LayoutParams(dp(19), dp(19)));
+        TextView name = text(label, 10, on ? R.color.accent : R.color.text_dim);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+        p.topMargin = dp(3);
+        item.addView(name, p);
+        nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1f));
+    }
+
+    private void openItem(Channel c) {
+        Intent i = new Intent(this, DetailActivity.class);
+        i.putExtra("source", source.id);
+        i.putExtra("key", c.key());
+        i.putExtra("stream_id", c.id);
+        i.putExtra("name", c.name);
+        i.putExtra("logo", c.logo);
+        i.putExtra("url", c.url);
+        i.putExtra("series", c.series);
+        i.putExtra("vod", c.vod);
+        startActivity(i);
+    }
+
+    // ------------------------------------------------------------------ actions
+
     private void openFavorites() {
         store.setLastSource(source.id);
         open(2, false);
     }
 
-    /** Opens the source list on purpose, so the last source is not opened again for the user. */
-    private void changeSource() {
-        Intent i = new Intent(this, SourcesActivity.class);
-        i.putExtra(SourcesActivity.EXTRA_PICK, true);
+    private void open(int tab, boolean reload) {
+        store.setLastSource(source.id);
+        Intent i = new Intent(this, ChannelsActivity.class);
+        i.putExtra(ChannelsActivity.EXTRA_SOURCE, source.id);
+        i.putExtra(ChannelsActivity.EXTRA_TAB, tab);
+        i.putExtra(ChannelsActivity.EXTRA_RELOAD, reload);
         startActivity(i);
-        finish();
     }
 
-    /**
-     * One quick call to the panel so a source that stopped working says so here, with a way out,
-     * instead of leaving the user on a home screen that opens into empty lists.
-     */
+    private void about() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.about_app)
+                .setMessage(R.string.about_body)
+                .setPositiveButton(R.string.close, null)
+                .show();
+    }
+
+    private void loadInBackground() {
+        if (loading || source == null || !source.isXtream()) return;
+        loading = true;
+        final Source s = source;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                Store.Playlist p = new Store.Playlist();
+                try {
+                    XtreamClient client = new XtreamClient(s.server, s.username, s.password);
+                    p.channels.addAll(client.streams(false));
+                    p.channels.addAll(client.streams(true));
+                    p.channels.addAll(client.series());
+                    store.savePlaylist(s.id, p);
+                } catch (Exception e) {
+                    android.util.Log.i("ShufHome", "playlist load failed: " + e);
+                }
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        loading = false;
+                        playlist = store.loadPlaylist(s.id);
+                        rebuild();
+                    }
+                });
+            }
+        }, "shuf-home-load").start();
+    }
+
     private void checkSource() {
         if (source == null || !source.isXtream()) return;
         final Source s = source;
@@ -123,7 +723,15 @@ public class HomeActivity extends Activity {
         }, "shuf-source-check").start();
     }
 
+    private void changeSource() {
+        Intent i = new Intent(this, SourcesActivity.class);
+        i.putExtra(SourcesActivity.EXTRA_PICK, true);
+        startActivity(i);
+        finish();
+    }
+
     private void refreshExpiry() {
+        if (expiry == null) return;
         long seconds = source.isXtream() ? store.accountExpiry(source.id) : 0;
         expiry.setVisibility(seconds > 0 ? View.VISIBLE : View.GONE);
         if (seconds > 0) {
@@ -132,175 +740,21 @@ public class HomeActivity extends Activity {
         }
     }
 
-    private void open(int tab, boolean reload) {
-        store.setLastSource(source.id);
-        Intent i = new Intent(this, ChannelsActivity.class);
-        i.putExtra(ChannelsActivity.EXTRA_SOURCE, source.id);
-        i.putExtra(ChannelsActivity.EXTRA_TAB, tab);
-        i.putExtra(ChannelsActivity.EXTRA_RELOAD, reload);
-        startActivity(i);
-    }
-
-    /**
-     * The last thing watched that was left halfway: poster, title, how far in, and one tap back
-     * into the player at that second. Nothing is shown when there is no such item.
-     */
-    private void addContinueRow(LinearLayout parent) {
-        if (source == null) return;
-        String key = store.lastWatchKey(source.id);
-        if (key == null) return;
-        long position = store.watchingPosition(source.id, key);
-        if (position <= 0) return;
-        Channel found = null;
-        for (Channel c : store.watchingEpisodes(source.id)) if (key.equals(c.key())) { found = c; break; }
-        if (found == null) {
-            Store.Playlist playlist = store.loadPlaylist(source.id);
-            if (playlist != null) for (Channel c : playlist.channels) if (key.equals(c.key())) { found = c; break; }
-        }
-        if (found == null || found.url == null) return;
-        final Channel item = found;
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setBackgroundResource(R.drawable.bg_home_card);
-        card.setPadding(dp(8), dp(8), dp(8), dp(8));
-        card.setFocusable(true);
-
-        ImageView poster = new ImageView(this);
-        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        card.addView(poster, new LinearLayout.LayoutParams(dp(56), dp(80)));
-        if (item.logo != null && !item.logo.isEmpty()) ImageLoader.get().load(item.logo, poster, R.drawable.bg_card);
-
-        LinearLayout labels = new LinearLayout(this);
-        labels.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams labelsParams = new LinearLayout.LayoutParams(0, -2, 1f);
-        labelsParams.setMarginStart(dp(10));
-        card.addView(labels, labelsParams);
-        TextView title = text(0, 15, R.color.text);
-        title.setText(getString(R.string.home_continue) + " · " + (item.name == null ? "" : item.name));
-        title.setTypeface(null, Typeface.BOLD);
-        title.setMaxLines(2);
-        labels.addView(title);
-        TextView where = text(0, 12, R.color.accent);
-        where.setText(getString(R.string.home_continue_at, clock(position)));
-        labels.addView(where);
-
-        card.setOnClickListener(v -> {
-            Intent i = new Intent(this, PlayerActivity.class);
-            i.putExtra("url", item.url);
-            i.putExtra("name", item.name);
-            i.putExtra("logo", item.logo);
-            i.putExtra("vod", true);
-            i.putExtra("source", source.id);
-            i.putExtra("key", item.key());
-            i.putExtra("episode", item.episode);
-            startActivity(i);
-        });
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(96));
-        p.topMargin = dp(8);
-        parent.addView(card, p);
-    }
-
-    private String clock(long seconds) {
-        long s = Math.max(0, seconds);
-        return String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60);
-    }
-
-    /** The downloads screen, with how many are running, so it is not hidden in Settings. */
-    private void addDownloadCard(LinearLayout parent) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER);
-        card.setBackgroundResource(R.drawable.bg_home_card);
-        card.setFocusable(true);
-        card.addView(symbol(R.drawable.ic_download, R.color.accent), new LinearLayout.LayoutParams(dp(30), dp(30)));
-        TextView title = text(R.string.downloads, 18, R.color.text);
-        title.setTypeface(null, Typeface.BOLD);
-        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(-2, -2);
-        textParams.topMargin = dp(3);
-        card.addView(title, textParams);
-        int running = 0;
-        for (Downloader.Job j : Downloader.get(this).jobs())
-            if (j.state == Downloader.RUNNING || j.state == Downloader.QUEUED || j.state == Downloader.PAUSED) running++;
-        if (running > 0) {
-            TextView badge = text(0, 12, R.color.accent);
-            badge.setText(getString(R.string.dl_running_n, running));
-            card.addView(badge);
-        }
-        card.setOnClickListener(v -> startActivity(new Intent(this, DownloadsActivity.class)));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(82));
-        p.topMargin = dp(8);
-        parent.addView(card, p);
-    }
-
-    private void addCard(LinearLayout parent, int label, int icon, int type) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER);
-        card.setBackgroundResource(R.drawable.bg_home_card);
-        card.setFocusable(true);
-        card.setContentDescription(getString(label));
-        card.addView(symbol(icon, R.color.accent), new LinearLayout.LayoutParams(dp(30), dp(30)));
-        TextView title = text(label, 18, R.color.text);
-        title.setTypeface(null, Typeface.BOLD);
-        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(-2, -2);
-        textParams.topMargin = dp(3);
-        card.addView(title, textParams);
-        card.setOnClickListener(v -> open(type, false));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(82));
-        p.topMargin = dp(8);
-        parent.addView(card, p);
-    }
-
-    private void addActions(LinearLayout parent, LinearLayout row, int first, int firstIcon, View.OnClickListener a,
-                            int second, int secondIcon, View.OnClickListener b) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(48));
-        p.topMargin = dp(8);
-        parent.addView(row, p);
-        row.addView(action(first, firstIcon, a), new LinearLayout.LayoutParams(0, -1, 1));
-        LinearLayout.LayoutParams last = new LinearLayout.LayoutParams(0, -1, 1);
-        last.setMarginStart(dp(8));
-        row.addView(action(second, secondIcon, b), last);
-    }
-
-    private View action(int label, int icon, View.OnClickListener listener) {
-        LinearLayout action = row();
-        action.setGravity(Gravity.CENTER);
-        action.setPadding(dp(5), 0, dp(5), 0);
-        action.setBackgroundResource(R.drawable.bg_home_action);
-        action.setFocusable(true);
-        action.setContentDescription(getString(label));
-        action.setOnClickListener(listener);
-        action.addView(symbol(icon, R.color.accent), new LinearLayout.LayoutParams(dp(17), dp(17)));
-        TextView text = text(label, 13, R.color.text);
-        text.setMaxLines(2);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
-        p.setMarginStart(dp(5));
-        action.addView(text, p);
-        return action;
-    }
+    // ------------------------------------------------------------------ small helpers
 
     private View iconButton(int icon, int label, View.OnClickListener listener) {
         android.widget.ImageButton v = new android.widget.ImageButton(this);
         v.setImageResource(icon);
-        v.setColorFilter(getColor(R.color.text_dim));
+        v.setColorFilter(getColor(R.color.accent));
+        v.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
         v.setBackgroundResource(R.drawable.bg_home_action);
-        v.setPadding(dp(12), dp(12), dp(12), dp(12));
+        v.setPadding(dp(9), dp(9), dp(9), dp(9));
         v.setContentDescription(getString(label));
         v.setOnClickListener(listener);
         return v;
     }
 
-    private ImageView symbol(int icon, int color) {
-        ImageView v = new ImageView(this);
-        v.setImageResource(icon);
-        v.setColorFilter(getColor(color));
-        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        return v;
-    }
-
-    private TextView text(int label, int size, int color) {
+    private TextView text(int label, float size, int color) {
         TextView v = new TextView(this);
         if (label != 0) v.setText(label);
         v.setGravity(Gravity.CENTER);
@@ -308,6 +762,14 @@ public class HomeActivity extends Activity {
         v.setTextSize(size);
         return v;
     }
-    private LinearLayout row() { LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL); return row; }
+
+    private LinearLayout.LayoutParams margin(int w, int h, int top) { return margin(w, h, top, false); }
+
+    private LinearLayout.LayoutParams margin(int w, int h, int top, boolean horizontal) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h);
+        if (top > 0) { if (horizontal) p.setMarginEnd(dp(top)); else p.topMargin = dp(top); }
+        return p;
+    }
+
     private int dp(int v) { return Ui.dp(this, v); }
 }

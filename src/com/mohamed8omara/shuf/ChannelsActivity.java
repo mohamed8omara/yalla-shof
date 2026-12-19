@@ -107,6 +107,7 @@ public class ChannelsActivity extends Activity {
             android.widget.ImageButton action = findViewById(R.id.btn_settings);
             action.setImageResource(R.drawable.ic_search);
             action.setContentDescription(getString(R.string.search));
+            addBulkDownload();
         }
         list = findViewById(R.id.channels);
         progress = findViewById(R.id.progress);
@@ -705,6 +706,33 @@ public class ChannelsActivity extends Activity {
         lp.topMargin = px(2);
         lp.leftMargin = px(2);
         box.addView(dl, lp);
+    }
+
+    /**
+     * «تحميل شامل» in the header: everything on this screen goes into the download queue at once,
+     * which is the same selection the long-press menu offers, without picking items one by one.
+     */
+    private void addBulkDownload() {
+        View header = findViewById(R.id.source_name);
+        if (header == null || !(header.getParent() instanceof android.view.ViewGroup)) return;
+        android.view.ViewGroup bar = (android.view.ViewGroup) header.getParent();
+        TextView bulk = new TextView(this);
+        bulk.setText(R.string.bulk_download);
+        bulk.setTextSize(11.5f);
+        bulk.setTextColor(getColor(R.color.accent_ink));
+        bulk.setTypeface(null, android.graphics.Typeface.BOLD);
+        bulk.setGravity(Gravity.CENTER);
+        bulk.setBackgroundResource(R.drawable.bg_rail_selected);
+        bulk.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        bulk.setContentDescription(getString(R.string.bulk_download));
+        bulk.setOnClickListener(v -> {
+            List<Channel> all = new ArrayList<>(shown);
+            if (all.isEmpty()) { Ui.toast(this, getString(R.string.downloads_empty)); return; }
+            DownloadSelection.enqueue(this, all);
+        });
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, Ui.dp(this, 32));
+        p.setMarginStart(Ui.dp(this, 8));
+        bar.addView(bulk, p);
     }
 
     private View poster(int pos, View convert, ViewGroup parent) {

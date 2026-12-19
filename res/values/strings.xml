@@ -265,4 +265,13 @@
     <string name="dl_start_now">ابدأ الآن</string>
     <string name="dl_blocked_player">مستني المشغل يقفل — التحميل هيبدأ بعد ما تقفل الفيديو</string>
     <string name="dl_blocked_other">مستني التحميل اللي شغّال يخلص</string>
+    <string name="home_nav">الرئيسية</string>
+    <string name="about_app">عن التطبيق</string>
+    <string name="tv_channels">قنوات TV</string>
+    <string name="watch_now">مشاهدة الآن</string>
+    <string name="more">المزيد</string>
+    <string name="most_watched">الأكثر مشاهدة</string>
+    <string name="promo_title">استمتع بمشاهدة أفلام ومسلسلات بجودة عالية</string>
+    <string name="promo_sub">قنوات مباشرة وأفلام ومسلسلات، وتحميل تشوفه وقت ما تحب.</string>
+    <string name="bulk_download">تحميل شامل</string>
 </resources>

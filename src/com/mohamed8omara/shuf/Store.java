@@ -227,6 +227,16 @@ public class Store {
 
     public void setExternalPackage(String pkg) { prefs.edit().putString(K_EXT_PKG, pkg == null ? "" : pkg).apply(); }
 
+    /** One play of a title counts once; the home screen ranks «الأكثر مشاهدة» from these. */
+    public void bumpViews(String key) {
+        if (key == null || key.isEmpty()) return;
+        prefs.edit().putLong("views:" + key, views(key) + 1).apply();
+    }
+
+    public long views(String key) {
+        return key == null ? 0 : prefs.getLong("views:" + key, 0);
+    }
+
     /** Seconds to wait before retrying a temporary failure; 0 means the built-in growing wait. */
     public int retrySeconds() { return prefs.getInt("retry_seconds", 0); }
 
