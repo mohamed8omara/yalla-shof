@@ -10,6 +10,8 @@ public class Channel {
     public String group;
     public String groupId;
     public String url;
+    /** XMLTV channel id from the playlist (tvg-id), used to look the programme guide up. */
+    public String tvgId;
     public int num;
     public boolean vod;
     public boolean series;
@@ -27,6 +29,7 @@ public class Channel {
         m.put("group", group);
         m.put("groupId", groupId);
         m.put("url", url);
+        m.put("tvg_id", tvgId);
         m.put("num", num);
         m.put("vod", vod);
         m.put("series", series);
@@ -55,6 +58,7 @@ public class Channel {
         c.group = Json.str(m, "group");
         c.groupId = Json.str(m, "groupId");
         c.url = Json.str(m, "url");
+        c.tvgId = Json.str(m, "tvg_id");
         c.num = (int) Json.num(m, "num", 0);
         c.vod = Boolean.TRUE.equals(m.get("vod"));
         c.series = Boolean.TRUE.equals(m.get("series"));

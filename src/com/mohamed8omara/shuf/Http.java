@@ -44,6 +44,36 @@ public final class Http {
     }
     private static final int MAX_BYTES = 200 * 1024 * 1024;
 
+    /** Raw bytes for formats that are not text (XMLTV guides come gzipped). */
+    public static byte[] getBytes(String url) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(60000);
+            c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("Accept-Encoding", "gzip");
+            int code = c.getResponseCode();
+            if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
+            String encoding = c.getContentEncoding();
+            boolean gzip = encoding != null && encoding.toLowerCase(java.util.Locale.ROOT).contains("gzip");
+            try (InputStream raw = c.getInputStream();
+                 InputStream in = gzip ? new GZIPInputStream(raw) : raw) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                int n;
+                long total = 0;
+                while ((n = in.read(buf)) != -1) {
+                    total += n;
+                    if (total > MAX_BYTES) throw new IOException("body over 200MB");
+                    out.write(buf, 0, n);
+                }
+                return out.toByteArray();
+            }
+        } finally {
+            c.disconnect();
+        }
+    }
+
     public static String get(String url) throws IOException {
         return get(url, null);
     }

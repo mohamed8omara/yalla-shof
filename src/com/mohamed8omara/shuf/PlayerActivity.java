@@ -222,8 +222,30 @@ public class PlayerActivity extends Activity {
         findViewById(R.id.root).setOnClickListener(v -> {
             if (!locked) showControls(true);
         });
+        installTvFocus();
         showControls(true);
         handler.post(tick);
+    }
+
+    /**
+     * A TV remote has no touch: every control must be reachable with the D-pad and must show
+     * where the focus is. Sizes stay as they are; only the ring and the focusability are added.
+     */
+    private void installTvFocus() {
+        if (!Tv.isTv(this)) return;
+        int[] ids = {R.id.btn_play, R.id.btn_back10, R.id.btn_fwd10, R.id.btn_rotate, R.id.btn_lock,
+                R.id.btn_close, R.id.btn_full, R.id.btn_unlock, R.id.btn_retry, R.id.btn_audio,
+                R.id.btn_quality, R.id.btn_aspect, R.id.btn_fav, R.id.btn_speed, R.id.btn_sub,
+                R.id.btn_sync, R.id.btn_decoder, R.id.btn_mute, R.id.btn_zoom, R.id.btn_timer,
+                R.id.btn_capture, R.id.btn_restart, R.id.btn_mode};
+        for (int id : ids) {
+            View v = findViewById(id);
+            if (v == null) continue;
+            v.setFocusable(true);
+            v.setFocusableInTouchMode(false);
+            v.setForeground(getDrawable(R.drawable.focus_ring));
+        }
+        if (seek != null) seek.setFocusable(true);
     }
 
     // ---------- engine ----------
@@ -547,8 +569,13 @@ public class PlayerActivity extends Activity {
             View close = findViewById(R.id.btn_close);
             if (close != null) close.setAlpha(show ? 1f : 0.35f);
         }
-        if (show) scheduleHide();
-        else handler.removeCallbacks(hideControls);
+        if (show) {
+            scheduleHide();
+            // on a TV the D-pad needs somewhere to land; the play button is the natural home
+            if (Tv.isTv(this) && btnPlay != null && getCurrentFocus() == null) btnPlay.requestFocus();
+        } else {
+            handler.removeCallbacks(hideControls);
+        }
     }
 
     private void scheduleHide() {
@@ -1042,13 +1069,58 @@ public class PlayerActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.getAction() == KeyEvent.ACTION_DOWN && !locked) {
-            if (controls.getVisibility() != View.VISIBLE) {
-                showControls(true);
-                return true;
-            }
-            scheduleHide();
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event);
+        int code = event.getKeyCode();
+        if (locked) return super.dispatchKeyEvent(event);
+
+        // the media keys of a TV remote work whatever the controls are doing
+        if (code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || code == KeyEvent.KEYCODE_HEADSETHOOK
+                || code == KeyEvent.KEYCODE_MEDIA_PLAY || code == KeyEvent.KEYCODE_MEDIA_PAUSE) {
+            togglePlay();
+            return true;
         }
+        if (code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || code == KeyEvent.KEYCODE_MEDIA_NEXT) {
+            seekBy(10000);
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_MEDIA_REWIND || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS) {
+            seekBy(-10000);
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_MEDIA_STOP) {
+            finish();
+            return true;
+        }
+
+        if (controls.getVisibility() != View.VISIBLE) {
+            // the first press only brings the controls back; it never acts blindly
+            showControls(true);
+            return true;
+        }
+        if (Tv.isTv(this)) {
+            View focus = getCurrentFocus();
+            int id = focus == null ? View.NO_ID : focus.getId();
+            boolean onNothing = id == View.NO_ID || id == R.id.controls || id == R.id.root;
+            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                    || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                if (onNothing) {
+                    togglePlay();
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                // on the centre button (or on the video itself) left/right seek instead of
+                // walking the focus around; anywhere else the D-pad moves between controls
+                if (onNothing || id == R.id.btn_play) {
+                    if (vod) {
+                        seekBy(code == KeyEvent.KEYCODE_DPAD_LEFT ? -10000 : 10000);
+                        return true;
+                    }
+                }
+            }
+        }
+        scheduleHide();
         return super.dispatchKeyEvent(event);
     }
 

@@ -84,6 +84,12 @@ public class ChannelsActivity extends Activity {
     private Channel previewChannel;
     private ExoPlayer previewPlayer;
     private int epgToken = 0;
+    /** XMLTV guide for an M3U source, per channel id; null until it is downloaded or loaded. */
+    private Map<String, List<Xmltv.Prog>> guide;
+    private long guideAt;
+    private boolean guideLoading;
+    private static final long GUIDE_MAX_AGE = 12L * 60 * 60 * 1000;
+    private static final int GUIDE_MAX_BYTES = 80 * 1024 * 1024;
 
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -390,6 +396,8 @@ public class ChannelsActivity extends Activity {
         List<Channel> parsed = M3UParser.parse(body);
         if (parsed.isEmpty()) throw new Exception("الملف مفيهوش قنوات");
         Store.Playlist p = new Store.Playlist();
+        // an M3U list may declare its own XMLTV guide; without it there is no EPG for this source
+        p.tvgUrl = M3UParser.tvgUrl(body);
         Map<String, Category> seen = new HashMap<>();
         for (Channel c : parsed) {
             String g = c.group == null || c.group.isEmpty() ? "عام" : c.group;
@@ -409,6 +417,7 @@ public class ChannelsActivity extends Activity {
         exitSelect();
         currentPlaylist = p;
         PlaylistSession.set(source.id, currentPlaylist);
+        maybeLoadGuide();
         if (p.channels.isEmpty()) {
             status.setVisibility(View.VISIBLE);
             status.setText(R.string.no_channels);
@@ -621,7 +630,16 @@ public class ChannelsActivity extends Activity {
     }
 
     private void fetchEpg(final Channel c) {
-        if (!source.isXtream() || c.vod || c.id == null) {
+        if (c.vod || c.series) {
+            if (epgNow != null) epgNow.setText("");
+            if (epgNext != null) epgNext.setText("");
+            return;
+        }
+        if (!source.isXtream()) {
+            showEpg(guideNowNext(c));
+            return;
+        }
+        if (c.id == null) {
             if (epgNow != null) epgNow.setText("");
             if (epgNext != null) epgNext.setText("");
             return;
@@ -656,12 +674,72 @@ public class ChannelsActivity extends Activity {
             epgNext.setText("");
             return;
         }
-        epgNow.setText(getString(R.string.now) + ": " + e[0]);
+        epgNow.setText(e[0] == null ? "" : getString(R.string.now) + ": " + e[0]);
         if (e.length > 1 && e[1] != null && !e[1].isEmpty()) {
             epgNext.setText(getString(R.string.next) + ": " + e[1]);
         } else {
             epgNext.setText("");
         }
+    }
+
+    /** {now, next} from the XMLTV guide for an M3U channel, matched by tvg-id. */
+    private String[] guideNowNext(Channel c) {
+        if (guide == null || c == null) return null;
+        List<Xmltv.Prog> list = c.tvgId == null ? null : guide.get(c.tvgId);
+        if (list == null && c.id != null) list = guide.get(c.id);
+        return list == null ? null : Xmltv.nowNext(list, System.currentTimeMillis());
+    }
+
+    /**
+     * Loads the guide an M3U playlist points at: the cached copy first, a download only when it is
+     * older than GUIDE_MAX_AGE. Runs off the UI thread; the preview updates when it lands.
+     */
+    private void maybeLoadGuide() {
+        if (source == null || source.isXtream()) return;
+        final Store.Playlist p = currentPlaylist;
+        if (p == null || p.tvgUrl == null || p.tvgUrl.isEmpty()) return;
+        if (guideLoading) return;
+        if (guide != null && System.currentTimeMillis() - guideAt < GUIDE_MAX_AGE) return;
+        final java.util.Set<String> wanted = new java.util.HashSet<>();
+        for (Channel c : p.channels) if (c.tvgId != null) wanted.add(c.tvgId);
+        if (wanted.isEmpty()) return;
+        guideLoading = true;
+        final String sourceId = source.id;
+        final String tvgUrl = p.tvgUrl;
+        pool.execute(new Runnable() {
+            @Override public void run() {
+                Store.Guide loaded = null;
+                long now = System.currentTimeMillis();
+                Store.Guide cached = store.loadGuide(sourceId);
+                if (cached != null && now - cached.at < GUIDE_MAX_AGE && !cached.byChannel.isEmpty()) {
+                    loaded = cached;
+                } else {
+                    try {
+                        byte[] raw = Xmltv.unzip(Http.getBytes(tvgUrl));
+                        if (raw.length > GUIDE_MAX_BYTES) throw new java.io.IOException("guide too large");
+                        Map<String, List<Xmltv.Prog>> table = Xmltv.parse(raw, wanted);
+                        if (table.isEmpty()) throw new java.io.IOException("guide has none of these channels");
+                        Store.Guide fresh = new Store.Guide();
+                        fresh.at = now;
+                        fresh.byChannel.putAll(table);
+                        store.saveGuide(sourceId, fresh);
+                        loaded = fresh;
+                    } catch (Exception ignored) {
+                        // no guide for this source: the preview simply shows no now/next
+                    }
+                }
+                final Store.Guide f = loaded;
+                guideLoading = false;
+                if (f == null) return;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        guide = f.byChannel;
+                        guideAt = f.at;
+                        if (previewChannel != null) showEpg(guideNowNext(previewChannel));
+                    }
+                });
+            }
+        });
     }
 
     private void play(Channel c) {

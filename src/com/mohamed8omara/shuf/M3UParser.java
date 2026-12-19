@@ -46,6 +46,7 @@ public final class M3UParser {
                 c.group = (group == null || group.isEmpty()) ? (extGrp == null ? "" : extGrp) : group;
                 c.groupId = c.group;
                 c.id = tvgId != null && !tvgId.isEmpty() ? tvgId + "@" + line : line;
+                c.tvgId = tvgId != null && !tvgId.isEmpty() ? tvgId : null;
                 c.num = num;
                 try {
                     String path = new java.net.URI(line).getPath();
@@ -63,6 +64,21 @@ public final class M3UParser {
             }
         }
         return out;
+    }
+
+    /** The guide address a playlist declares: url-tvg="..." or x-tvg-url="..." on the #EXTM3U line. */
+    public static String tvgUrl(String text) {
+        if (text == null) return null;
+        String[] lines = text.replace("\r\n", "\n").replace('\r', '\n').split("\n");
+        for (int i = 0; i < lines.length && i < 20; i++) {
+            String line = lines[i].trim();
+            if (line.isEmpty()) continue;
+            if (!line.startsWith("#")) break;
+            String v = attrLoose(line, "url-tvg");
+            if (v == null || v.isEmpty()) v = attrLoose(line, "x-tvg-url");
+            if (v != null && !v.isEmpty()) return v.split(",")[0].trim();
+        }
+        return null;
     }
 
     static boolean looksLikeVod(String url) {
@@ -90,6 +106,14 @@ public final class M3UParser {
             if (key.equalsIgnoreCase(m.group(1))) return m.group(2).trim();
         }
         return null;
+    }
+
+    /** Some lists write the attribute without quotes; accept both forms. */
+    private static String attrLoose(String line, String key) {
+        String v = attr(line, key);
+        if (v != null && !v.isEmpty()) return v;
+        Matcher m = Pattern.compile("(?i)" + Pattern.quote(key) + "=([^\\s,\"]+)").matcher(line);
+        return m.find() ? m.group(1).trim() : null;
     }
 
     private static String afterComma(String line) {

@@ -336,11 +336,82 @@ public class Store {
         public final List<Category> categories = new ArrayList<>();
         public final List<Channel> channels = new ArrayList<>();
         public long savedAt;
+        /** XMLTV guide address declared by an M3U playlist (url-tvg / x-tvg-url). */
+        public String tvgUrl;
+    }
+
+    // ---------- XMLTV guide cache ----------
+
+    private File guideFile(String sourceId) {
+        return new File(ctx.getFilesDir(), "guide_" + sourceId + ".json");
+    }
+
+    /** The programme guide kept for one source, per XMLTV channel id. */
+    public static class Guide {
+        public long at;
+        public final Map<String, List<Xmltv.Prog>> byChannel = new java.util.LinkedHashMap<>();
+    }
+
+    public void saveGuide(String sourceId, Guide g) {
+        StringBuilder b = new StringBuilder();
+        b.append("{\"at\":").append(g.at).append(",\"ch\":{");
+        boolean first = true;
+        for (Map.Entry<String, List<Xmltv.Prog>> e : g.byChannel.entrySet()) {
+            if (!first) b.append(',');
+            first = false;
+            b.append(Json.quote(e.getKey())).append(":[");
+            List<Xmltv.Prog> list = e.getValue();
+            for (int i = 0; i < list.size(); i++) {
+                Xmltv.Prog p = list.get(i);
+                if (i > 0) b.append(',');
+                b.append("{\"s\":").append(p.start).append(",\"e\":").append(p.stop)
+                        .append(",\"t\":").append(Json.quote(p.title)).append('}');
+            }
+            b.append(']');
+        }
+        b.append("}}");
+        try (FileOutputStream out = new FileOutputStream(guideFile(sourceId))) {
+            out.write(b.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (IOException ignored) { }
+    }
+
+    public Guide loadGuide(String sourceId) {
+        File f = guideFile(sourceId);
+        if (!f.exists()) return null;
+        try {
+            Map<String, Object> root = Json.object(readFile(f));
+            if (root == null) return null;
+            Guide g = new Guide();
+            g.at = Json.num(root, "at", 0);
+            Map<String, Object> ch = Json.asObject(root.get("ch"));
+            if (ch != null) {
+                for (Map.Entry<String, Object> e : ch.entrySet()) {
+                    List<Object> list = Json.asArray(e.getValue());
+                    if (list == null) continue;
+                    List<Xmltv.Prog> progs = new ArrayList<>();
+                    for (Object o : list) {
+                        Map<String, Object> m = Json.asObject(o);
+                        if (m == null) continue;
+                        Xmltv.Prog p = new Xmltv.Prog();
+                        p.start = Json.num(m, "s", 0);
+                        p.stop = Json.num(m, "e", 0);
+                        p.title = Json.str(m, "t", "");
+                        progs.add(p);
+                    }
+                    g.byChannel.put(e.getKey(), progs);
+                }
+            }
+            return g;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public void savePlaylist(String sourceId, Playlist p) {
         StringBuilder b = new StringBuilder();
-        b.append("{\"savedAt\":").append(System.currentTimeMillis()).append(",\"categories\":[");
+        b.append("{\"savedAt\":").append(System.currentTimeMillis())
+                .append(",\"tvg\":").append(p.tvgUrl == null ? "null" : Json.quote(p.tvgUrl))
+                .append(",\"categories\":[");
         for (int i = 0; i < p.categories.size(); i++) {
             Category c = p.categories.get(i);
             if (i > 0) b.append(',');
@@ -367,6 +438,7 @@ public class Store {
             if (root == null) return null;
             Playlist p = new Playlist();
             p.savedAt = Json.num(root, "savedAt", 0);
+            p.tvgUrl = Json.str(root, "tvg");
             List<Object> cats = Json.asArray(root.get("categories"));
             if (cats != null) {
                 for (Object o : cats) {
