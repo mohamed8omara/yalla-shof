@@ -8,6 +8,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.provider.Settings;
 
@@ -363,8 +365,8 @@ public final class Update {
             install(act);
             return;
         }
-        final AlertDialog[] box = new AlertDialog[1];
-        box[0] = builder(act).setMessage(t("بينزّل… 0%", "Downloading… 0%")).setCancelable(false).show();
+        // the card replaces the old progress line: a rounded card, a ring, and one line under it
+        final UpdateCard card = UpdateCard.show(act, r.name);
         new Thread(() -> {
             HttpURLConnection h = null;
             boolean ok = false;
@@ -388,15 +390,9 @@ public final class Update {
                         got += n;
                         if (total > 0) {
                             int pct = (int) (got * 100 / total);
-                            if (pct >= lastPct + 5) {
+                            if (pct >= lastPct + 1) {
                                 lastPct = pct;
-                                final int fp = pct;
-                                act.runOnUiThread(() -> {
-                                    try {
-                                        box[0].setMessage(t("بينزّل… " + fp + "%", "Downloading… " + fp + "%"));
-                                    } catch (Exception ignored) {
-                                    }
-                                });
+                                card.setProgress(pct);
                             }
                         }
                     }
@@ -417,15 +413,15 @@ public final class Update {
             }
             final boolean fok = ok;
             act.runOnUiThread(() -> {
-                try {
-                    box[0].dismiss();
-                } catch (Exception ignored) {
-                }
                 if (!fok) {
-                    msg(act, t("التنزيل ما كملش. جرّب تاني.", "The download did not finish. Try again."));
+                    // the card itself says it, then the installer never opens
+                    card.failed();
+                    card.dismissAfter(1600);
                     return;
                 }
-                install(act);
+                card.done();
+                card.dismissAfter(900);
+                new Handler(Looper.getMainLooper()).postDelayed(() -> install(act), 1000);
             });
         }).start();
     }
