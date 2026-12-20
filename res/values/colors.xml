@@ -11,4 +11,5 @@
     <color name="live">#FF4D4F</color>
     <color name="success">#34D399</color>
     <color name="scrim">#CC000000</color>
+    <color name="ic_launcher_background">#000000</color>
 </resources>

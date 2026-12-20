@@ -1,5 +1,7 @@
 # يلا نشوف · Yalla Nshof
 
+<p align="center"><img src="assets/logo.png" alt="يلا نشوف" width="160"></p>
+
 مشغّل IPTV عربي لأندرويد — Xtream Codes و M3U، واجهة عربية RTL، ويعمل على الموبايل والأندرويد تي في.
 
 An Arabic-first Android IPTV player for Xtream Codes and M3U sources. Full RTL interface, phone and Android TV layouts.

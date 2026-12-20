@@ -152,9 +152,9 @@ public class HomeActivity extends Activity {
         mark.setGravity(Gravity.CENTER);
         bar.addView(mark, new LinearLayout.LayoutParams(0, -2, 1f));
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ic_logo);
-        logo.setColorFilter(getColor(R.color.accent));
-        mark.addView(logo, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        logo.setImageResource(R.drawable.logo_mark);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        mark.addView(logo, new LinearLayout.LayoutParams(dp(26), dp(26)));
         TextView word = text(R.string.app_name, 18, R.color.text);
         word.setTypeface(null, Typeface.BOLD);
         LinearLayout.LayoutParams wordParams = new LinearLayout.LayoutParams(-2, -2);
