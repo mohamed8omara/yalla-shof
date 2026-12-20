@@ -188,7 +188,9 @@ public class SettingsActivity extends Activity {
 
         View rowTmdb = findViewById(R.id.row_tmdb);
         rowTmdb.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { editTmdb(); }
+            @Override public void onClick(View v) {
+                startActivity(new Intent(SettingsActivity.this, AccountActivity.class));
+            }
         });
         Ui.focusLift(rowTmdb, 1.01f);
 

@@ -59,6 +59,15 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         close.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }
         });
+        TextView linkBtn = new TextView(this);
+        linkBtn.setText(R.string.dl_link);
+        linkBtn.setTextColor(getResources().getColor(R.color.accent));
+        linkBtn.setTextSize(14);
+        linkBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
+        linkBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { addFromLink(); }
+        });
+        head.addView(linkBtn);
         head.addView(close);
         root.addView(head);
 
@@ -235,7 +244,7 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
             if (j.state == Downloader.RUNNING || j.state == Downloader.PAUSED) {
                 android.widget.ProgressBar progress = new android.widget.ProgressBar(DownloadsActivity.this, null,
                         android.R.attr.progressBarStyleHorizontal);
-                progress.setIndeterminate(j.total <= 0 && j.state == Downloader.RUNNING);
+                progress.setIndeterminate(j.state == Downloader.CONVERTING || (j.total <= 0 && j.state == Downloader.RUNNING));
                 progress.setMax(100);
                 if (j.total > 0) progress.setProgress((int) (j.done * 100 / j.total));
                 row.addView(progress, new LinearLayout.LayoutParams(-1, dp(12)));
@@ -297,6 +306,41 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
         if (adapter != null) adapter.notifyDataSetChanged();
     }
 
+    /** Any link the user pastes joins the same queue: one file, segments, resume, chosen folder. */
+    private void addFromLink() {
+        final android.widget.EditText input = new android.widget.EditText(this);
+        input.setHint(R.string.dl_link_hint);
+        input.setTextColor(getResources().getColor(R.color.text));
+        input.setSingleLine(false);
+        input.setTextSize(14);
+        int pad = dp(16);
+        input.setPadding(pad, pad, pad, pad);
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.dl_link_title)
+                .setView(input)
+                .setPositiveButton(R.string.dl_link_ok, null)
+                .setNegativeButton(R.string.cancel, null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String url = input.getText().toString().trim();
+                if (url.isEmpty() || !(url.startsWith("http://") || url.startsWith("https://"))) {
+                    Ui.toast(DownloadsActivity.this, getString(R.string.dl_link_bad));
+                    return;
+                }
+                String name = android.net.Uri.parse(url).getLastPathSegment();
+                if (name != null) {
+                    int cut = name.lastIndexOf('.');
+                    if (cut > 0) name = name.substring(0, cut);
+                }
+                Downloader.get(DownloadsActivity.this).enqueue(name, url, null, null);
+                dialog.dismiss();
+                Ui.toast(DownloadsActivity.this, getString(R.string.dl_link_added));
+            }
+        });
+    }
+
     @Override public void onBackPressed() {
         if (selMode) { exitSelect(); return; }
         super.onBackPressed();
@@ -333,6 +377,7 @@ public class DownloadsActivity extends Activity implements Downloader.Listener {
                     + (j.note == null ? "" : " · " + j.note);
             case Downloader.FAILED: return q + getString(R.string.dl_failed) + " — " + j.error;
             case Downloader.CANCELED: return q + getString(R.string.dl_canceled);
+            case Downloader.CONVERTING: return q + getString(R.string.dl_converting);
             default: return q + getString(R.string.dl_queued);
         }
     }

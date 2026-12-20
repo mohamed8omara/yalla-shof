@@ -161,6 +161,10 @@ public class HomeActivity extends Activity {
         wordParams.setMarginStart(dp(6));
         mark.addView(word, wordParams);
 
+        TextView account = text(R.string.account, 14, R.color.accent);
+        account.setPadding(dp(8), dp(6), dp(8), dp(6));
+        account.setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
+        bar.addView(account);
         bar.addView(iconButton(R.drawable.ic_settings, R.string.settings,
                 v -> startActivity(new Intent(this, SettingsActivity.class))),
                 new LinearLayout.LayoutParams(dp(38), dp(38)));

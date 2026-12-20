@@ -294,4 +294,27 @@
     <string name="set_update_sub">من إصدارات جيتهوب مباشرة</string>
     <string name="set_update_auto">تحقق تلقائي كل يوم</string>
     <string name="set_update_auto_sub">مرة واحدة عند فتح التطبيق، من إصدارات جيتهوب</string>
+    <string name="st_converting">بيتحوّل لـ MP4</string>
+    <string name="dl_converting">جارٍ التحويل لـ MP4…</string>
+    <string name="dl_convert_failed">الصيغة دي مابتتحولش لـ MP4 بالنسخ — الملف محفوظ زي ما هو ويفتح عادي</string>
+    <string name="dl_link">تحميل من لينك</string>
+    <string name="dl_link_title">تحميل من لينك</string>
+    <string name="dl_link_hint">الصق اللينك هنا (m3u8 أو mp4 أو أي رابط مباشر)</string>
+    <string name="dl_link_ok">حمّل</string>
+    <string name="dl_link_bad">اللينك مش صحيح</string>
+    <string name="dl_link_added">اتضاف للتحميل</string>
+    <string name="account">حسابي</string>
+    <string name="account_tmdb">مفتاح TMDB</string>
+    <string name="account_tmdb_sub">بيخلي التطبيق يعرض القصة والأبطال والمواسم والأعمال المشابهة</string>
+    <string name="account_tmdb_hint">الصق المفتاح هنا (API Key أو Read Token)</string>
+    <string name="account_tmdb_none">مفيش مفتاح — القصة والأبطال مش هيظهروا</string>
+    <string name="account_tmdb_on">المفتاح متسجّل وشغّال</string>
+    <string name="account_save">حفظ</string>
+    <string name="account_clear">مسح</string>
+    <string name="account_get_key">اعمل مفتاح من TMDB</string>
+    <string name="account_about">عن التطبيق</string>
+    <string name="account_version">الإصدار %1$s</string>
+    <string name="account_sources">المصادر المضافة: %1$d</string>
+    <string name="account_downloads">مجلد التحميل</string>
+    <string name="account_license">يلا نشوف مفتوح المصدر برخصة MIT — © Mohamed Omara</string>
 </resources>

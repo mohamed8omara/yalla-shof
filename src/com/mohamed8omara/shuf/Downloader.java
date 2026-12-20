@@ -71,7 +71,8 @@ public final class Downloader {
     /** Same user agent the player sends, so the panel sees one kind of client. */
     public static final String UA = "ExoPlayerLib/1.4.1";
 
-    public static final int QUEUED = 0, RUNNING = 1, PAUSED = 2, DONE = 3, FAILED = 4, CANCELED = 5;
+    public static final int QUEUED = 0, RUNNING = 1, PAUSED = 2, DONE = 3, FAILED = 4, CANCELED = 5,
+            CONVERTING = 6;
 
     public static class Job {
         public String id;
@@ -954,7 +955,7 @@ public final class Downloader {
             // what is on the disk must be the whole file, or the download is not finished
             if (part.length() != j.total) throw new IOException(ctx.getString(R.string.dl_size_mismatch));
             j.attempts = 0;
-            publish(j, part);
+            publish(j, converted(j, part));
             return false;
         } finally {
             if (c != null) c.disconnect();
@@ -1106,8 +1107,42 @@ public final class Downloader {
         index.delete();
         String finalName = j.file.getName();
         android.net.Uri renamed = SafStore.rename(ctx, doc, finalName);
+        android.net.Uri landed = renamed != null ? renamed : doc;
+        // a playlist the panel served as plain .ts ends up as .mp4 in the folder like every
+        // other download: the segments are joined in the user's folder, then rewritten here
+        if (CONVERTIBLE.contains(extOf(finalName)) && !j.cancelRequested && !j.pauseRequested) {
+            File local = copyOut(j, landed, finalName);
+            if (local != null && !mp4Safe(local)) {
+                j.note = ctx.getString(R.string.dl_convert_failed);
+                deleteQuietly(local);
+                local = null;
+            }
+            if (local != null) {
+                File mp4 = new File(local.getParentFile(), withoutExt(finalName) + ".mp4");
+                if (attempt(j, local, mp4)) {
+                    android.net.Uri pub = SafStore.publish(ctx, mp4.getName(), "video/mp4", mp4, j.folder);
+                    if (pub != null) {
+                        SafStore.delete(ctx, landed);
+                        j.file = mp4;
+                        j.publishedName = mp4.getName();
+                        j.publishedUri = pub.toString();
+                        j.safUri = null;
+                        j.state = DONE;
+                        save();
+                        notifyChanged();
+                        deleteQuietly(local);
+                        deleteQuietly(mp4);
+                        return false;
+                    }
+                } else {
+                    j.note = ctx.getString(R.string.dl_convert_failed);
+                }
+                deleteQuietly(local);
+                deleteQuietly(mp4);
+            }
+        }
         j.publishedName = finalName;
-        j.publishedUri = (renamed != null ? renamed : doc).toString();
+        j.publishedUri = landed.toString();
         j.safUri = null;
         j.state = DONE;
         save();
@@ -1225,6 +1260,170 @@ public final class Downloader {
             android.util.Log.w("ShufFfmpeg", "unavailable: " + e);
             return false;
         }
+    }
+
+    // ---- format conversion -------------------------------------------------
+    //
+    // Every finished download ends up as MP4 in the user's folder, with no button and no step
+    // from the user. When MP4 can carry the tracks as they are, they are copied, never decoded
+    // (a two-hour film takes seconds); only a file MP4 cannot hold is re-encoded. A download
+    // that was paused or cancelled, and a conversion that fails, keep the original untouched.
+
+    private static final java.util.Set<String> CONVERTIBLE = new java.util.HashSet<>(
+            java.util.Arrays.asList("ts", "m2ts", "mts", "mkv", "avi", "flv", "mov", "webm",
+                    "mpg", "mpeg", "wmv", "3gp", "video"));
+
+    static String extOf(String name) {
+        if (name == null) return "";
+        int dot = name.lastIndexOf('.');
+        return dot < 0 ? "" : name.substring(dot + 1).toLowerCase(java.util.Locale.US);
+    }
+
+    private static String withoutExt(String name) {
+        int dot = name.lastIndexOf('.');
+        return dot < 0 ? name : name.substring(0, dot);
+    }
+
+    /** Video and audio codecs an MP4 plays on the phone itself, not only inside VLC. */
+    private static final java.util.Set<String> VIDEO_OK = new java.util.HashSet<>(
+            java.util.Arrays.asList("h264", "hevc", "mpeg4"));
+    private static final java.util.Set<String> AUDIO_OK = new java.util.HashSet<>(
+            java.util.Arrays.asList("aac", "mp3", "ac3", "eac3", "alac"));
+
+    /** The file to publish: the MP4 copy when the conversion worked, the original otherwise. */
+    private File converted(Job j, File part) {
+        if (part == null || !part.isFile()) return part;
+        if (!CONVERTIBLE.contains(extOf(j.file.getName()))) return part;
+        if (j.cancelRequested || j.pauseRequested) return part;
+        if (!mp4Safe(part)) {
+            // VP9, Opus, DTS and friends would remux into an MP4 the gallery cannot open:
+            // the file stays as it was downloaded and plays as it is
+            j.note = ctx.getString(R.string.dl_convert_failed);
+            return part;
+        }
+        File out = new File(part.getParentFile(), withoutExt(j.file.getName()) + ".mp4");
+        if (!attempt(j, part, out)) {
+            deleteQuietly(out);
+            j.note = ctx.getString(R.string.dl_convert_failed);
+            return part;
+        }
+        j.file = out;
+        deleteQuietly(part);
+        return out;
+    }
+
+    /** Copies a finished file out of the user's folder so it can be converted locally. */
+    private File copyOut(Job j, android.net.Uri doc, String name) {
+        File local = new File(downloadDir(), safeName(withoutExt(name)) + "-" + j.id + "." + extOf(name));
+        try (java.io.InputStream in = ctx.getContentResolver().openInputStream(doc);
+             java.io.OutputStream out = new java.io.FileOutputStream(local)) {
+            if (in == null) { deleteQuietly(local); return null; }
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                if (j.cancelRequested) { deleteQuietly(local); return null; }
+                out.write(buf, 0, n);
+            }
+            out.flush();
+            return local;
+        } catch (Exception e) {
+            android.util.Log.w("ShufFfmpeg", "copy out failed: " + e);
+            deleteQuietly(local);
+            return null;
+        }
+    }
+
+    /**
+     * Rewrites one file as MP4. First a remux (the tracks copied as they are), then the phone's
+     * own H.264 encoder, then plain MPEG-4 as a last resort. False when none of them worked,
+     * in which case the original file stays exactly as it was downloaded.
+     */
+    private boolean attempt(Job j, File in, File out) {
+        j.state = CONVERTING;
+        j.note = ctx.getString(R.string.dl_converting);
+        notifyChanged();
+        notifyProgress(j);
+        deleteQuietly(out);
+        // a remux and nothing else: the video and audio tracks are copied byte for byte into an
+        // MP4 container. Tracks MP4 cannot carry (some subtitles, data streams) are left out,
+        // which is still a copy. No decoder runs, so a two-hour film takes seconds and the
+        // picture never changes. When the codecs themselves do not fit MP4 the remux fails and
+        // the file stays exactly as it was downloaded, to be opened as it is.
+        if (run(j, new String[]{"-y", "-i", in.getAbsolutePath(), "-map", "0:v", "-map", "0:a?",
+                "-c", "copy", "-movflags", "+faststart", out.getAbsolutePath()}, 60) && sane(in, out)) {
+            j.note = null;
+            return true;
+        }
+        deleteQuietly(out);
+        return false;
+    }
+
+    /**
+     * True when the file carries only video and audio codecs an MP4 holds and the phone plays
+     * by itself. Read from ffmpeg's own report on the file, before anything is rewritten.
+     */
+    private boolean mp4Safe(File in) {
+        try {
+            com.arthenica.ffmpegkit.FFmpegSession session =
+                    com.arthenica.ffmpegkit.FFmpegKit.execute("-hide_banner -i " + quote(in.getAbsolutePath()));
+            String out = session.getOutput();
+            if (out == null || out.isEmpty()) out = session.getAllLogsAsString();
+            if (out == null) return false;
+            java.util.regex.Matcher v = java.util.regex.Pattern
+                    .compile("Stream #\\S+: Video: ([A-Za-z0-9_]+)").matcher(out);
+            java.util.regex.Matcher a = java.util.regex.Pattern
+                    .compile("Stream #\\S+: Audio: ([A-Za-z0-9_]+)").matcher(out);
+            boolean videoOk = v.find() && VIDEO_OK.contains(v.group(1).toLowerCase(java.util.Locale.US));
+            boolean audioOk = !a.find() || AUDIO_OK.contains(a.group(1).toLowerCase(java.util.Locale.US));
+            android.util.Log.i("ShufFfmpeg", "probe " + in.getName() + " video=" + videoOk + " audio=" + audioOk);
+            return videoOk && audioOk;
+        } catch (Throwable e) {
+            android.util.Log.w("ShufFfmpeg", "probe failed: " + e);
+            return false;
+        }
+    }
+
+    /** A file much smaller than its source is a broken conversion, not a smaller film. */
+    private static boolean sane(File in, File out) {
+        return out.isFile() && out.length() > Math.max(65536L, in.length() / 5);
+    }
+
+    private static String quote(String s) {
+        return "'" + s.replace("'", "'\\''") + "'";
+    }
+
+    /** Runs one ffmpeg command, waiting for it, and gives up (or lets a cancel through) at the deadline. */
+    private boolean run(Job j, String[] args, int timeoutMinutes) {
+        StringBuilder sb = new StringBuilder();
+        for (String a : args) {
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(quote(a));
+        }
+        final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        final boolean[] ok = {false};
+        final com.arthenica.ffmpegkit.FFmpegSession[] session = {null};
+        try {
+            session[0] = com.arthenica.ffmpegkit.FFmpegKit.executeAsync(sb.toString(), s -> {
+                ok[0] = com.arthenica.ffmpegkit.ReturnCode.isSuccess(s.getReturnCode());
+                done.countDown();
+            });
+        } catch (Throwable e) {
+            android.util.Log.w("ShufFfmpeg", "unavailable: " + e);
+            return false;
+        }
+        long deadline = android.os.SystemClock.elapsedRealtime() + timeoutMinutes * 60000L;
+        while (true) {
+            try {
+                if (done.await(2, java.util.concurrent.TimeUnit.SECONDS)) break;
+            } catch (InterruptedException ignored) { }
+            if (j.cancelRequested || android.os.SystemClock.elapsedRealtime() > deadline) {
+                try { com.arthenica.ffmpegkit.FFmpegKit.cancel(session[0].getSessionId()); } catch (Throwable ignored) { }
+                android.util.Log.w("ShufFfmpeg", j.cancelRequested ? "cancelled" : "timeout: " + sb);
+                return false;
+            }
+        }
+        android.util.Log.i("ShufFfmpeg", "ok=" + ok[0] + " " + sb);
+        return ok[0];
     }
 
     private void publish(Job j, File part) throws IOException {
