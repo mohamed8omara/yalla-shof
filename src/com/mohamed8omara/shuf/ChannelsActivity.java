@@ -146,6 +146,8 @@ public class ChannelsActivity extends Activity {
             applyRail(railButton);
         }
         previewBox = findViewById(R.id.preview_box);
+        // المعاينة اتشالت من الشاشة خلاص: القائمة بتبدأ بالبحث والتصنيفات والقنوات
+        if (previewBox != null) previewBox.setVisibility(View.GONE);
         previewSurface = findViewById(R.id.preview_surface);
         previewTitle = findViewById(R.id.preview_title);
         epgNow = findViewById(R.id.epg_now);
@@ -154,6 +156,9 @@ public class ChannelsActivity extends Activity {
 
         adapter = new RowAdapter();
         list.setAdapter(adapter);
+        // آخر صف مايتقطعش تحت شريط التنقل
+        list.setPadding(0, 0, 0, px(96));
+        list.setClipToPadding(false);
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         list.requestFocus();
 
@@ -242,16 +247,7 @@ public class ChannelsActivity extends Activity {
             });
             Ui.focusLift(previewPlay, 1.04f);
         }
-        if (previewBox != null) previewBox.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (previewChannel == null) return;
-                if (!previewStarted) {
-                    startPreview(previewChannel);
-                } else {
-                    play(previewChannel);
-                }
-            }
-        });
+        if (previewBox != null) previewBox.setClickable(false);
 
         previewPlayer = new ExoPlayer.Builder(this).setMediaSourceFactory(Downloader.mediaSources(this)).build();
         previewPlayer.setVolume(0f);
@@ -497,6 +493,13 @@ public class ChannelsActivity extends Activity {
         }
         if (tab != 2)
             for (Map.Entry<String, Integer> group : counts.entrySet()) addCategory(group.getKey(), group.getKey(), group.getValue());
+        // الشريط يبدأ من أول تصنيف كل مرة، مش من نصّه
+        final View rail = (View) cats.getParent();
+        if (rail instanceof android.widget.HorizontalScrollView) {
+            rail.post(new Runnable() {
+                @Override public void run() { rail.scrollTo(0, 0); }
+            });
+        }
     }
 
     /** Shows or hides the categories rail, and keeps the button saying what it will do. */
@@ -518,7 +521,8 @@ public class ChannelsActivity extends Activity {
     private void addCategory(String key, String label, Integer count) {
         boolean selected = java.util.Objects.equals(key, selectedCat);
         TextView chip = new TextView(this);
-        chip.setText(posterMode() && count != null ? label + "  ·  " + count : label);
+        chip.setText(posterMode() && count != null
+                ? label + "  ·  " + Ui.arabic(String.valueOf(count)) : label);
         chip.setTextSize(13);
         chip.setTypeface(Ui.plex(this, selected ? 600 : 500));
         chip.setTextColor(getColor(selected ? R.color.accent_ink : R.color.secondary));
@@ -573,7 +577,7 @@ public class ChannelsActivity extends Activity {
         } else if (progress.getVisibility() != View.VISIBLE) {
             status.setVisibility(View.GONE);
         }
-        if (!posterMode()) setPreview(shown.isEmpty() ? null : shown.get(0));
+        if (previewBox != null) previewBox.setVisibility(View.GONE);
     }
 
     private void setPreview(final Channel c) {
@@ -874,11 +878,10 @@ public class ChannelsActivity extends Activity {
      * The card keeps a 36px meta strip and gives the rest to the poster image.
      */
     private int posterCardHeight() {
+        // مقاس واحد لكل البوسترات: ٢:٣ زي بوسترات الأفلام، من عرض العمود مش من طول الشاشة
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        int area = dm.heightPixels - Ui.dp(this, 80);
-        int rowH = area / 5;
-        int card = Math.min(px(186), rowH - px(12));
-        return Math.max(Ui.dp(this, 80), card);
+        int column = (dm.widthPixels - px(32) - px(12)) / 2;
+        return Math.max(Ui.dp(this, 120), column * 3 / 2);
     }
 
     /** The bar along the bottom, the same five places as the home screen, current one in gold. */
@@ -1024,8 +1027,8 @@ public class ChannelsActivity extends Activity {
             }
         }
         android.widget.ImageButton heart = row.findViewById(R.id.poster_heart);
-        // في تبويب المفضلة كل حاجة متفضّلة أصلاً، فالقلب مكرر مع مربع التحديد.
-        heart.setVisibility(tab == 2 ? View.GONE : View.VISIBLE);
+        // القلب وزرار التحميل اتشالوا من البوستر: المفضلة والتحميل في شاشة التفاصيل
+        heart.setVisibility(View.GONE);
         boolean favorite = store.isFavorite(source.id, c.key());
         heart.setImageResource(favorite ? R.drawable.ic_heart : R.drawable.ic_heart_outline);
         heart.setContentDescription(getString(favorite ? R.string.fav_remove : R.string.fav_add));
@@ -1077,8 +1080,21 @@ public class ChannelsActivity extends Activity {
         }
         card.setAlpha(!selMode || selSet.contains(c) ? 1f : 0.55f);
         setRoundOutline(card);
-        ImageLoader.get().load(c.logo, cover, tab == 1 ? R.drawable.ic_movie_home : R.drawable.ic_series_home);
-        addPosterDownload(heart, c);
+        final ImageView poster = cover;
+        final TextView posterLetter = letter;
+        ImageLoader.get().load(c.logo, poster, tab == 1 ? R.drawable.ic_movie_home : R.drawable.ic_series_home,
+                new ImageLoader.OnFail() {
+                    @Override public void onFail() {
+                        poster.setVisibility(View.GONE);
+                        if (posterLetter != null) {
+                            posterLetter.setVisibility(View.VISIBLE);
+                            posterLetter.setText(Avatar.letter(c.name));
+                            posterLetter.setBackgroundTintList(
+                                    android.content.res.ColorStateList.valueOf(Avatar.color(c.name)));
+                        }
+                    }
+                });
+        // no download button on the poster any more
         card.setOnClickListener(v -> { if (selMode) toggleSel(c, card); else if (RESUME.equals(selectedCat)) resume(c); else play(c); });
         card.setOnLongClickListener(v -> {
             selMode = true;
@@ -1150,31 +1166,33 @@ public class ChannelsActivity extends Activity {
             ImageView logo = v.findViewById(R.id.logo);
             View card = v.findViewById(R.id.card);
             card.setAlpha(!selMode || selSet.contains(c) ? 1f : 0.55f);
-            name.setText(c.name);
+            final TextView letter = v.findViewById(R.id.letter);
+            final ImageView cover = logo;
+            String number = store.showNumbers() && c.num > 0 ? Ui.arabic(String.valueOf(c.num)) + "  " : "";
+            name.setText(number + (c.name == null ? "" : c.name));
+            if (num != null) num.setVisibility(View.GONE);
             String badge = Downloader.badge(ChannelsActivity.this, c.url);
-            if (badge != null) {
-                group.setText(badge);
-                group.setTextColor(getResources().getColor(R.color.accent));
-            } else {
-                group.setText(c.group == null ? "" : c.group);
-                group.setTextColor(getResources().getColor(R.color.text_dim));
-            }
-            if (store.showNumbers() && c.num > 0) {
-                num.setVisibility(View.VISIBLE);
-                num.setText(String.valueOf(c.num));
-            } else {
-                num.setVisibility(View.GONE);
-            }
-            TextView letter = v.findViewById(R.id.letter);
+            String sub = badge != null ? badge : (c.group == null ? "" : c.group.trim());
+            // العنوان الفرعي بيقول تصنيف القناة نفسها، ومش بيتكرر لو هو نفس اسمها
+            if (sub.equalsIgnoreCase(c.name == null ? "" : c.name.trim())) sub = "";
+            group.setText(sub);
+            group.setVisibility(sub.isEmpty() ? View.GONE : View.VISIBLE);
+            group.setTextColor(getResources().getColor(badge != null ? R.color.accent : R.color.text_dim));
+            letter.setText(Avatar.letter(c.name));
+            letter.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Avatar.color(c.name)));
             if (Avatar.missing(c.logo)) {
-                logo.setVisibility(View.GONE);
+                cover.setVisibility(View.GONE);
                 letter.setVisibility(View.VISIBLE);
-                letter.setText(Avatar.letter(c.name));
-                letter.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Avatar.color(c.name)));
             } else {
-                logo.setVisibility(View.VISIBLE);
+                cover.setVisibility(View.VISIBLE);
                 letter.setVisibility(View.GONE);
-                ImageLoader.get().load(c.logo, logo, R.drawable.ic_tv);
+                cover.setTag(c.logo);
+                ImageLoader.get().load(c.logo, cover, R.drawable.ic_tv, new ImageLoader.OnFail() {
+                    @Override public void onFail() {
+                        cover.setVisibility(View.GONE);
+                        letter.setVisibility(View.VISIBLE);
+                    }
+                });
             }
             final View rowCard = card;
             card.setOnClickListener(new View.OnClickListener() {
@@ -1192,7 +1210,7 @@ public class ChannelsActivity extends Activity {
             card.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                 @Override public void onFocusChange(View view, boolean has) {
                     view.animate().scaleX(has ? 1.02f : 1f).scaleY(has ? 1.02f : 1f).setDuration(100).start();
-                    if (has) setPreview(c);
+                    if (has && previewBox != null) previewBox.setVisibility(View.GONE);
                 }
             });
             return v;

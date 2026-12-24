@@ -34,9 +34,17 @@ public final class ImageLoader {
         return inst;
     }
 
+    /** Told when a logo could not be fetched, so the caller can show its own fallback. */
+    public interface OnFail { void onFail(); }
+
     public void load(final String url, final ImageView view, final int fallback) {
+        load(url, view, fallback, null);
+    }
+
+    public void load(final String url, final ImageView view, final int fallback, final OnFail onFail) {
         if (url == null || url.isEmpty()) {
             view.setImageResource(fallback);
+            if (onFail != null) onFail.onFail();
             return;
         }
         Bitmap hit = cache.get(url);
@@ -49,7 +57,14 @@ public final class ImageLoader {
         pool.execute(new Runnable() {
             @Override public void run() {
                 final Bitmap bmp = fetch(url);
-                if (bmp == null) return;
+                if (bmp == null) {
+                    if (onFail != null) main.post(new Runnable() {
+                        @Override public void run() {
+                            if (url.equals(view.getTag())) onFail.onFail();
+                        }
+                    });
+                    return;
+                }
                 cache.put(url, bmp);
                 main.post(new Runnable() {
                     @Override public void run() {

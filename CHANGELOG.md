@@ -6,6 +6,18 @@
 
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
+## [0.5.3] - 2026-12-24 (test build)
+
+- Live screen: the preview player card is gone. The screen starts with search, the category strip and the channel list.
+- Channel rows: the line under the name is that channel's own category. It is hidden when it adds nothing (same as the name).
+- Channel rows: the channel number moved inside the row, in front of the name, so it is no longer clipped at the edge.
+- Logos: the playlist's logo address is read with or without quotes and under more than one attribute name. If a logo still fails to load, the row shows the channel's own letter instead of a blank box.
+- Category strip: it starts from the first category each time, with no half-cut chip at the edge.
+- Movies and series: the heart and download buttons are off the posters. Favourites and downloads stay in the detail screen and on long-press.
+- Movies and series: every poster now has a fixed 2:3 ratio with a consistent crop, the name under it, and the year, rating and episode count on one line.
+- Movies and series: bottom padding, so the last row is no longer cut by the navigation bar.
+- Category counts use Arabic-Indic digits, like the rest of the app.
+
 ## [0.5.2] - 2026-12-24 (test build)
 
 ### Changed — لوحة qwen: كحلي وتركواز

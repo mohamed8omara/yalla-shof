@@ -26,9 +26,11 @@ public final class M3UParser {
             if (line.isEmpty()) continue;
             if (line.startsWith("#EXTINF")) {
                 pending = true;
-                logo = attr(line, "tvg-logo");
+                logo = attrLoose(line, "tvg-logo");
+                if (logo == null || logo.isEmpty()) logo = attrLoose(line, "logo");
+                if (logo == null || logo.isEmpty()) logo = attrLoose(line, "tvg-logo-small");
                 tvgId = attr(line, "tvg-id");
-                String g = attr(line, "group-title");
+                String g = attrLoose(line, "group-title");
                 group = g;
                 String n = afterComma(line);
                 if (n == null || n.isEmpty()) n = attr(line, "tvg-name");
