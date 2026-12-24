@@ -87,10 +87,7 @@ public class HomeActivity extends Activity {
         rows.setOrientation(LinearLayout.VERTICAL);
         inner.addView(rows, margin(-1, -2, 14));
 
-        nav = new LinearLayout(this);
-        nav.setOrientation(LinearLayout.HORIZONTAL);
-        nav.setBackgroundResource(R.drawable.bg_home_card);
-        root.addView(nav, new LinearLayout.LayoutParams(-1, dp(UiDimensions.NAV)));
+        // الشريط السفلي بيتركّب من BottomNav فوق المحتوى
         return root;
     }
 
@@ -417,7 +414,7 @@ public class HomeActivity extends Activity {
         addPosterRow("", R.string.home_series, seriesList, 3, false);
         // مفيش كروت إعدادات/مصادر في آخر الرئيسية
 
-        buildNav();
+        BottomNav.attach(this, BottomNav.TAB_LIVE, source.id);
         buildSections(filmList, seriesList, liveList);
         setCounts(movies, series, live, favCount);
     }

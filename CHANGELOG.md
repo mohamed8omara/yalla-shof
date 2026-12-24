@@ -6,6 +6,13 @@
 
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
+## [0.5.9] - 2026-12-24 (test build)
+
+- One bottom bar on every screen: home, live, films, series, the category lists, the posters grid and the film/series page. Same five tabs, same order.
+- The bar is built in one place with the new design: 76 high, thin outline icons all the same weight and size, a label under each, the selected tab in #23DCBE and the rest in #9BABBB, surface #111F2E with a 1dp top border.
+- The bar sits below the content, and every screen reserves its height so the last row is never covered.
+- On a film or series page the right tab is marked, depending on where the page was opened from.
+
 ## [0.5.8] - 2026-12-24 (test build)
 
 - Design system applied across the app: background #08121D, surface #111F2E, cards #132231, accent #23DCBE (the old #40C4B4 is gone), text #F0F5FA, secondary #9BABBB, borders #27394B.

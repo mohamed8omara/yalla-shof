@@ -148,6 +148,10 @@ public class DetailActivity extends Activity {
         markTab(tabSim, false);
         showTab(false, true, false);
 
+        // نفس الشريط السفلي، والتاب المحدد هو اللي جيت منه
+        int fromTab = getIntent().getIntExtra("tab", series ? 3 : 1);
+        BottomNav.attach(this, fromTab == 0 ? BottomNav.TAB_LIVE : fromTab == 1 ? BottomNav.TAB_MOVIES
+                : fromTab == 3 ? BottomNav.TAB_SERIES : BottomNav.TAB_FAV, sourceId);
         ((TextView) findViewById(R.id.kind_badge)).setText(series ? R.string.detail_series : R.string.detail_movie);
         title.setText(name == null ? "" : name);
         overview.setText(R.string.detail_loading);

@@ -133,7 +133,10 @@ public class ChannelsActivity extends Activity {
             }
         }
         list = findViewById(R.id.channels);
-        buildBottomNav();
+        // الشريط السفلي المشترك: نفس الخمس تابات في كل الشاشات
+        int active = tab == 0 ? BottomNav.TAB_LIVE : tab == 1 ? BottomNav.TAB_MOVIES
+                : tab == 3 ? BottomNav.TAB_SERIES : BottomNav.TAB_FAV;
+        BottomNav.attach(this, active, source.id);
         progress = findViewById(R.id.progress);
         status = findViewById(R.id.status);
         hide(R.id.btn_reload);   // التحديث في الهيدر، مش جنب البحث
@@ -828,6 +831,7 @@ public class ChannelsActivity extends Activity {
             d.putExtra("logo", c.logo);
             d.putExtra("source", source.id);
             d.putExtra("key", c.key());
+            d.putExtra("tab", tab);
             startActivity(d);
             return;
         }
@@ -841,6 +845,7 @@ public class ChannelsActivity extends Activity {
             d.putExtra("source", source.id);
             d.putExtra("key", c.key());
             d.putExtra("stream_id", c.id);
+            d.putExtra("tab", tab);
             startActivity(d);
             return;
         }
