@@ -6,6 +6,15 @@
 
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
+## [0.5.4] - 2026-12-24 (test build)
+
+- The chip strip at the top (الكل / المفضلة / استكمال المشاهدة / حديثاً and the category chips) is gone from the live, films and series screens. The section opens straight on its list, right under the header.
+- The three main sections are containers: live holds channels, films holds films, series holds series.
+- Posters: the heart and the download button are off the cards.
+- Three posters to a row, with the name under each one.
+- Wider gaps between the posters and between the rows, so they are no longer stuck together.
+- Channel logos, channel names and channel numbers are left exactly as the source sends them.
+
 ## [0.5.3] - 2026-12-24 (test build)
 
 - Live screen: the preview player card is gone. The screen starts with search, the category strip and the channel list.

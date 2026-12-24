@@ -116,11 +116,10 @@ public class ChannelsActivity extends Activity {
         }
         tab = getIntent().getIntExtra(EXTRA_TAB, 0);
         pendingCat = getIntent().getStringExtra(EXTRA_CAT);
-        // الأفلام والمسلسلات بتفتح على الأقسام الأساسية، واللي عايز كل حاجة يدوس «كل الأفلام»
-        if (posterMode() && tab != 2 && pendingCat == null) {
-            selectedCat = SECTIONS;
-            catGrid = true;
-        }
+        // شريط الشرائط اللي فوق اتشال خلاص: القسم بيفتح على قايمته على طول
+        hide(R.id.cat_bar);
+        selectedCat = null;
+        catGrid = false;
         ((TextView) findViewById(R.id.source_name)).setText(tab == 2 ? getString(R.string.home_fav)
                 : posterMode() ? getString(tab == 1 ? R.string.home_movies : R.string.home_series) : source.name);
         if (posterMode()) {
@@ -473,54 +472,12 @@ public class ChannelsActivity extends Activity {
     }
 
     private void buildCats() {
-        if (pendingCat != null) {
-            selectedCat = pendingCat;
-            pendingCat = null;
-        }
-        cats.removeAllViews();
-        Map<String, Integer> counts = new java.util.LinkedHashMap<>();
-        if (posterMode() && currentPlaylist != null) {
-            String prefix = tab == 1 ? "vod:" : "series:";
-            for (Category cat : currentPlaylist.categories) if (cat.id != null && cat.id.startsWith(prefix))
-                counts.put(cat.name, null);
-        }
-        Set<String> favorites = store.favorites();
-        Set<String> progressIds = store.watchingKeys(source.id);
-        int total = 0, fav = 0, resume = 0, recent = 0;
-        for (Channel c : all) {
-            if (!inTab(c)) continue;
-            total++;
-            if (favorites.contains(source.id + "|" + c.key())) fav++;
-            if (store.hasWatchingKey(progressIds, c.key())) resume++;
-            if (isRecent(c)) recent++;
-            String group = c.group == null ? "" : c.group.trim();
-            if (!group.isEmpty()) {
-                Integer count = counts.get(group);
-                counts.put(group, count == null ? 1 : count + 1);
-            }
-        }
-        if (posterMode() && tab == 3) resume = store.watchingEpisodes(source.id).size();
+        // مفيش شرائط فوق: البث المباشر جواه قنواته، والأفلام جواها أفلامها، والمسلسلات جواها مسلسلاتها
+        pendingCat = null;
+        selectedCat = null;
+        catGrid = false;
         catCards.clear();
-        for (Map.Entry<String, Integer> group : counts.entrySet())
-            catCards.add(new String[]{group.getKey(), String.valueOf(group.getValue() == null ? 0 : group.getValue())});
-        boolean grid = posterMode() && tab != 2;
-        if (grid) addCategory(SECTIONS, getString(R.string.sections), null);
-        addCategory(null, getString(grid ? (tab == 1 ? R.string.all_movies : R.string.all_series) : R.string.all),
-                currentPlaylist == null || (tab == 3 && seriesError != null && !"empty".equals(seriesError)) ? null : total);
-        if (posterMode()) {
-            addCategory(FAVORITES, getString(R.string.home_fav), fav);
-            addCategory(RESUME, getString(R.string.continue_watching), resume);
-            addCategory(RECENT, getString(R.string.recently_added), recent > 0 ? recent : null);
-        }
-        if (tab != 2)
-            for (Map.Entry<String, Integer> group : counts.entrySet()) addCategory(group.getKey(), group.getKey(), group.getValue());
-        // الشريط يبدأ من أول تصنيف كل مرة، مش من نصّه
-        final View rail = (View) cats.getParent();
-        if (rail instanceof android.widget.HorizontalScrollView) {
-            rail.post(new Runnable() {
-                @Override public void run() { rail.scrollTo(0, 0); }
-            });
-        }
+        if (cats != null) cats.removeAllViews();
     }
 
     /** Shows or hides the categories rail, and keeps the button saying what it will do. */
@@ -927,7 +884,7 @@ public class ChannelsActivity extends Activity {
     private int posterCardHeight() {
         // مقاس واحد لكل البوسترات: ٢:٣ زي بوسترات الأفلام، من عرض العمود مش من طول الشاشة
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        int column = (dm.widthPixels - px(28) - px(10)) / 3;
+        int column = (dm.widthPixels - px(36) - px(18)) / 3;
         return Math.max(Ui.dp(this, 110), column * 3 / 2);
     }
 
@@ -1160,12 +1117,12 @@ public class ChannelsActivity extends Activity {
             row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-            row.setPadding(px(14), px(6), px(14), px(6));
+            row.setPadding(px(18), px(10), px(18), px(10));
             for (int k = 0; k < 3; k++) {
                 View cell = LayoutInflater.from(this).inflate(R.layout.item_catalog_poster, row, false);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-                if (k == 0) lp.setMarginStart(px(5));
-                else lp.setMarginEnd(px(5));
+                if (k == 0) lp.setMarginStart(px(9));
+                else lp.setMarginEnd(px(9));
                 row.addView(cell, lp);
             }
         }
@@ -1200,7 +1157,7 @@ public class ChannelsActivity extends Activity {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
             row.setTag("catrow");
-            row.setPadding(px(14), px(6), px(14), px(6));
+            row.setPadding(px(18), px(10), px(18), px(10));
             for (int k = 0; k < 3; k++) {
                 LinearLayout cell = new LinearLayout(this);
                 cell.setOrientation(LinearLayout.VERTICAL);
