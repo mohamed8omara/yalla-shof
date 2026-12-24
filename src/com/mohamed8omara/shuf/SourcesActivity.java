@@ -67,6 +67,8 @@ public class SourcesActivity extends Activity {
      */
     private void openLastSource() {
         if (autoTried || getIntent() == null || getIntent().getBooleanExtra(EXTRA_PICK, false)) return;
+        // المفتوح من جوه التطبيق (الإعدادات) بيفضل على قايمة المصادر — مفيش قفزة لشاشة تانية
+        if (!Intent.ACTION_MAIN.equals(getIntent().getAction())) return;
         if (!store.disclaimerAccepted()) return;      // the welcome dialog comes first
         autoTried = true;
         String last = store.lastSource();

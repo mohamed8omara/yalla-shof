@@ -181,7 +181,9 @@ public class SettingsActivity extends Activity {
         }
         rowSources.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(SettingsActivity.this, SourcesActivity.class));
+                Intent sources = new Intent(SettingsActivity.this, SourcesActivity.class);
+                sources.putExtra(SourcesActivity.EXTRA_PICK, true);
+                startActivity(sources);
             }
         });
         Ui.focusLift(rowSources, 1.01f);

@@ -6,6 +6,12 @@
 
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
+## [0.5.5] - 2026-12-24 (test build)
+
+- The «المصادر» button is gone from the app. Managing sources lives in Settings only.
+- Tapping «المصادر» used to open the app's launcher screen, which immediately jumped back to the last source, so it looked like a glitch. The sources screen now stays on its list when it is opened from inside the app, and only opens the last source on a real launch from the launcher.
+- Settings keeps its «المصادر» row: add, edit, delete and switch sources from there.
+
 ## [0.5.4] - 2026-12-24 (test build)
 
 - The chip strip at the top (الكل / المفضلة / استكمال المشاهدة / حديثاً and the category chips) is gone from the live, films and series screens. The section opens straight on its list, right under the header.

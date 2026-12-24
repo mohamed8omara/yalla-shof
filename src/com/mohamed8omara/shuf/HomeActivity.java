@@ -427,10 +427,9 @@ public class HomeActivity extends Activity {
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
         bp.topMargin = dp(18);
         box.setLayoutParams(bp);
-        box.addView(linkCard(R.drawable.ic_rail, R.string.home_sources, R.string.home_sources_sub,
-                v -> startActivity(new Intent(this, SourcesActivity.class)), true));
+        // زرار «المصادر» اتشال: إدارة المصادر بقت جوه الإعدادات بس
         box.addView(linkCard(R.drawable.ic_settings, R.string.settings, R.string.home_settings,
-                v -> startActivity(new Intent(this, SettingsActivity.class)), false));
+                v -> startActivity(new Intent(this, SettingsActivity.class)), true));
         return box;
     }
 
