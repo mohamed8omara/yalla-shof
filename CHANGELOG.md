@@ -17,6 +17,10 @@
 - Movies and series: every poster now has a fixed 2:3 ratio with a consistent crop, the name under it, and the year, rating and episode count on one line.
 - Movies and series: bottom padding, so the last row is no longer cut by the navigation bar.
 - Category counts use Arabic-Indic digits, like the rest of the app.
+- Films and series open on the section's main lists («الأقسام») as cards, so «الكل» no longer drops you into a flat list of films or series. A separate «كل الأفلام» / «كل المسلسلات» chip still shows everything.
+- The film and series grid is three posters wide, with the name under each poster.
+- «إظهار المزيد» under a section loads the next batch of the same section instead of stopping at the first page.
+- The settings gear is back in the top bar, next to search, refresh and rotate.
 
 ## [0.5.2] - 2026-12-24 (test build)
 
