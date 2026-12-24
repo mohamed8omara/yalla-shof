@@ -8,6 +8,14 @@
 
 ## [0.5.5] - 2026-12-24 (test build)
 
+- The «المصادر» button is gone, and so is every settings button: no gear in the top bar and no settings card at the end of the home screen.
+- Settings now opens with a long press on the app name in the home header. Source management (add, edit, delete, switch) is inside Settings.
+- Header icons rebuilt: one size, one weight, one flat surface colour, no gold border and no gradient behind them. They are the same four everywhere: favourites, downloads, search, refresh.
+- The icon that sat at the top of the channel screens as settings is a search button now.
+- Tapping «المصادر» used to open the app's launcher screen, which jumped straight back to the last source, so it looked like a glitch. The sources screen stays on its list when it is opened from inside the app.
+
+ - 2026-12-24 (test build)
+
 - The «المصادر» button is gone from the app. Managing sources lives in Settings only.
 - Tapping «المصادر» used to open the app's launcher screen, which immediately jumped back to the last source, so it looked like a glitch. The sources screen now stays on its list when it is opened from inside the app, and only opens the last source on a real launch from the launcher.
 - Settings keeps its «المصادر» row: add, edit, delete and switch sources from there.

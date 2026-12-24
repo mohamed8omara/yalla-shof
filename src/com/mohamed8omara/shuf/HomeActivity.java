@@ -111,6 +111,11 @@ public class HomeActivity extends Activity {
         TextView word = text(R.string.app_name, 20, R.color.text);
         word.setTypeface(Ui.display(this));
         word.setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
+        // ضغطة مطوّلة على الاسم = الإعدادات (ومعاها إدارة المصادر)
+        word.setOnLongClickListener(v -> {
+            startActivity(new Intent(this, SettingsActivity.class));
+            return true;
+        });
         LinearLayout.LayoutParams wordParams = new LinearLayout.LayoutParams(-2, -2);
         wordParams.setMarginStart(dp(7));
         mark.addView(word, wordParams);
@@ -131,9 +136,7 @@ public class HomeActivity extends Activity {
             rebuild();
             loadInBackground();
         }), roundParams(8));
-        // الجير فوق زي ما محمد شايفه، مش مستخبي في آخر الصفحة بس
-        bar.addView(iconButton(R.drawable.ic_settings, R.string.settings,
-                v -> startActivity(new Intent(this, SettingsActivity.class))), roundParams(8));
+        // مفيش زرار إعدادات ظاهر: الإعدادات بتتفتح بضغطة مطوّلة على اسم التطبيق
         return bar;
     }
 
@@ -412,7 +415,7 @@ public class HomeActivity extends Activity {
         addPosterRow("", R.string.most_watched, mostWatched(filmList, seriesList), -1, false);
         addPosterRow("", R.string.home_movies, filmList, 1, false);
         addPosterRow("", R.string.home_series, seriesList, 3, false);
-        rows.addView(bottomLinks());
+        // مفيش كروت إعدادات/مصادر في آخر الرئيسية
 
         buildNav();
         buildSections(filmList, seriesList, liveList);
@@ -815,10 +818,10 @@ public class HomeActivity extends Activity {
     private View iconButton(int icon, int label, View.OnClickListener listener) {
         android.widget.ImageButton v = new android.widget.ImageButton(this);
         v.setImageResource(icon);
-        v.setColorFilter(getColor(R.color.accent));
+        v.setColorFilter(getColor(R.color.text));
         v.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
         v.setBackgroundResource(R.drawable.bg_home_action);
-        v.setPadding(dp(9), dp(9), dp(9), dp(9));
+        v.setPadding(dp(8), dp(8), dp(8), dp(8));
         v.setContentDescription(getString(label));
         v.setOnClickListener(listener);
         return v;

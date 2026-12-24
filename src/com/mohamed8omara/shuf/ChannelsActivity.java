@@ -245,16 +245,19 @@ public class ChannelsActivity extends Activity {
         if (btnReload != null) btnReload.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { reloadPlaylist(); }
         });
-        findViewById(R.id.btn_settings).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (!posterMode()) startActivity(new Intent(ChannelsActivity.this, SettingsActivity.class));
-                else {
+        // مفيش زرار إعدادات فوق: الأيقونة دي بحث في كل الشاشات
+        android.widget.ImageButton topAction = findViewById(R.id.btn_settings);
+        if (topAction != null) {
+            topAction.setImageResource(R.drawable.ic_search);
+            topAction.setContentDescription(getString(R.string.search));
+            topAction.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
                     Intent i = new Intent(ChannelsActivity.this, SearchActivity.class);
                     i.putExtra("source", source.id);
                     startActivity(i);
                 }
-            }
-        });
+            });
+        }
         if (previewPlay != null) {
             previewPlay.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { if (previewChannel != null) play(previewChannel); }

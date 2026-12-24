@@ -1,5 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- أيقونات الهيدر: مقاس واحد وخلفية نضيفة، مفيش بوردر على الحالة العادية -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-  <item android:state_focused="true"><shape><corners android:radius="15dp"/><solid android:color="#3C2E17" /><stroke android:width="2dp" android:color="@color/accent" /></shape></item>
-  <item android:state_pressed="true"><shape><corners android:radius="15dp"/><solid android:color="#483919" /><stroke android:width="1dp" android:color="@color/accent" /></shape></item>
-  <item><shape><corners android:radius="15dp"/><gradient android:angle="0" android:startColor="#1B222C" android:endColor="#2B251B" /><stroke android:width="1dp" android:color="#4F422E" /></shape></item>
+  <item android:state_focused="true"><shape><corners android:radius="12dp"/><solid android:color="@color/surface_alt" /><stroke android:width="1.5dp" android:color="@color/accent" /></shape></item>
+  <item android:state_pressed="true"><shape><corners android:radius="12dp"/><solid android:color="@color/surface_alt" /></shape></item>
+  <item><shape><corners android:radius="12dp"/><solid android:color="@color/surface" /></shape></item>
 </selector>
