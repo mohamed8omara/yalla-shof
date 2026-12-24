@@ -16,7 +16,7 @@ import android.widget.TextView;
  */
 public final class BottomNav {
 
-    public static final int TAB_LIVE = 0, TAB_MOVIES = 1, TAB_SERIES = 2, TAB_FAV = 3, TAB_DOWNLOADS = 4;
+    public static final int TAB_HOME = 0, TAB_LIVE = 1, TAB_MOVIES = 2, TAB_SERIES = 3, TAB_NONE = -1;
 
     private BottomNav() { }
 
@@ -36,16 +36,19 @@ public final class BottomNav {
         nav.setGravity(Gravity.CENTER_VERTICAL);
         nav.setBackgroundResource(R.drawable.bg_nav_bar);
 
+        item(a, nav, active == TAB_HOME, R.string.home_nav, R.drawable.ic_home,
+                v -> {
+                    if (a instanceof HomeActivity) return;
+                    Intent home = new Intent(a, HomeActivity.class);
+                    home.putExtra(ChannelsActivity.EXTRA_SOURCE, sourceId);
+                    a.startActivity(home);
+                });
         item(a, nav, active == TAB_LIVE, R.string.home_live_008, R.drawable.ic_tv,
                 v -> open(a, sourceId, 0));
         item(a, nav, active == TAB_MOVIES, R.string.home_movies, R.drawable.ic_movie_home,
                 v -> open(a, sourceId, 1));
         item(a, nav, active == TAB_SERIES, R.string.home_series, R.drawable.ic_series_home,
                 v -> open(a, sourceId, 3));
-        item(a, nav, active == TAB_FAV, R.string.home_fav, R.drawable.ic_heart_outline,
-                v -> open(a, sourceId, 2));
-        item(a, nav, active == TAB_DOWNLOADS, R.string.downloads, R.drawable.ic_download,
-                v -> a.startActivity(new Intent(a, DownloadsActivity.class)));
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, Ui.dp(a, UiDimensions.NAV), Gravity.BOTTOM);

@@ -135,7 +135,7 @@ public class ChannelsActivity extends Activity {
         list = findViewById(R.id.channels);
         // الشريط السفلي المشترك: نفس الخمس تابات في كل الشاشات
         int active = tab == 0 ? BottomNav.TAB_LIVE : tab == 1 ? BottomNav.TAB_MOVIES
-                : tab == 3 ? BottomNav.TAB_SERIES : BottomNav.TAB_FAV;
+                : tab == 3 ? BottomNav.TAB_SERIES : BottomNav.TAB_NONE;
         BottomNav.attach(this, active, source.id);
         progress = findViewById(R.id.progress);
         status = findViewById(R.id.status);
@@ -1219,30 +1219,64 @@ public class ChannelsActivity extends Activity {
         return row;
     }
 
-    /** تصنيف كصف زي صف القناة: الاسم يمين، العدد شمال، وسهم تدخل منه. */
+    /** تصنيف كصف زي صف القناة: الاسم يمين، العدد شمال، وسهم في أقصى الشمال. */
     private View catListRow(int pos, View convert, ViewGroup parent) {
-        View v = convert != null ? convert
-                : LayoutInflater.from(this).inflate(R.layout.item_channel, parent, false);
-        final String[] row = catCards.get(pos);
-        TextView name = v.findViewById(R.id.name);
-        TextView group = v.findViewById(R.id.group);
-        TextView num = v.findViewById(R.id.num);
-        View logo = v.findViewById(R.id.logo);
-        View letter = v.findViewById(R.id.letter);
-        View card = v.findViewById(R.id.card);
-        if (name != null) name.setText(prettyGroup(row[0]));
-        if (group != null) group.setText(getString(R.string.items_count, Ui.arabic(row[1])));
-        if (num != null) num.setVisibility(View.GONE);
-        if (logo != null) logo.setVisibility(View.GONE);
-        if (letter != null) letter.setVisibility(View.GONE);
-        card.setOnClickListener(v2 -> {
-            selectedCat = row[0];
+        LinearLayout row;
+        if (convert instanceof LinearLayout && "catlist".equals(convert.getTag())) {
+            row = (LinearLayout) convert;
+        } else {
+            row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setTag("catlist");
+            row.setBackgroundResource(R.drawable.bg_card_round);
+            row.setFocusable(true);
+            int side = Ui.dp(this, UiDimensions.SIDE);
+            row.setPadding(side, 0, side, 0);
+
+            TextView name = new TextView(this);
+            name.setId(android.R.id.text1);
+            name.setTextSize(14);
+            name.setTextColor(getColor(R.color.text));
+            name.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+            name.setMaxLines(1);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.addView(name, new LinearLayout.LayoutParams(0, -1, 1f));
+
+            TextView count = new TextView(this);
+            count.setId(android.R.id.text2);
+            count.setTextSize(12);
+            count.setTextColor(getColor(R.color.text_dim));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+            cp.setMarginStart(Ui.dp(this, 10));
+            row.addView(count, cp);
+
+            ImageView chevron = new ImageView(this);
+            chevron.setId(android.R.id.icon);
+            chevron.setImageResource(R.drawable.ic_chevron);
+            chevron.setColorFilter(getColor(R.color.text_dim));
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18));
+            ip.setMarginStart(Ui.dp(this, 6));
+            row.addView(chevron, ip);
+
+            LinearLayout.LayoutParams outer = new LinearLayout.LayoutParams(-1, Ui.dp(this, 72));
+            int gap = Ui.dp(this, UiDimensions.POSTER_GAP) / 2;
+            outer.topMargin = gap;
+            outer.bottomMargin = gap;
+            row.setLayoutParams(outer);
+        }
+        final String[] data = catCards.get(pos);
+        ((TextView) row.findViewById(android.R.id.text1)).setText(prettyGroup(data[0]));
+        ((TextView) row.findViewById(android.R.id.text2)).setText(getString(R.string.items_count, Ui.arabic(data[1])));
+        row.setOnClickListener(v -> {
+            selectedCat = data[0];
             catRows = false;
             catGrid = false;
             page = 90;
             filter();
         });
-        return v;
+        return row;
     }
 
     /** The main lists of the section, as cards: pick one to see what is inside it. */

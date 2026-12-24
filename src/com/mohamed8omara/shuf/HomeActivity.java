@@ -414,7 +414,7 @@ public class HomeActivity extends Activity {
         addPosterRow("", R.string.home_series, seriesList, 3, false);
         // مفيش كروت إعدادات/مصادر في آخر الرئيسية
 
-        BottomNav.attach(this, BottomNav.TAB_LIVE, source.id);
+        BottomNav.attach(this, BottomNav.TAB_HOME, source.id);
         buildSections(filmList, seriesList, liveList);
         setCounts(movies, series, live, favCount);
     }

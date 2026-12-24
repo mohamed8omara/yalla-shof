@@ -6,6 +6,14 @@
 
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
+## [0.6.0] - 2026-12-24 (test build)
+- Category rows match the channel rows: the name on the right, the count on the left, a chevron at the far left, 72 high with the content centred, surface #132231 with a 1dp border, 16 side margin and 10 between the rows.
+
+- The bottom bar is the four tabs he drew: home, live, films, series, with home on the right. Downloads and favourites are not tabs any more; they stay as the header icons on the home screen.
+- Same new design: 76 high, thin outline icons of one size and weight, a label under each, the current tab in #23DCBE and the rest in #9BABBB, surface #111F2E with a 1dp top border.
+- The bar is fixed on every screen: home, live, films, series, the category lists, the posters grid and the film/series page.
+- The right tab is marked on each screen, and the film/series page marks the section it was opened from.
+
 ## [0.5.9] - 2026-12-24 (test build)
 
 - One bottom bar on every screen: home, live, films, series, the category lists, the posters grid and the film/series page. Same five tabs, same order.
