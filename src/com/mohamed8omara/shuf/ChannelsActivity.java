@@ -544,6 +544,7 @@ public class ChannelsActivity extends Activity {
         chip.setBackgroundResource(selected ? R.drawable.bg_chip_selected : R.drawable.bg_chip);
         chip.setSelected(selected);
         chip.setGravity(Gravity.CENTER);
+        chip.setTextDirection(android.view.View.TEXT_DIRECTION_LOCALE);
         chip.setFocusable(true);
         chip.setMaxLines(1);
         chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1239,18 +1240,11 @@ public class ChannelsActivity extends Activity {
             name.setId(android.R.id.text1);
             name.setTextSize(14);
             name.setTextColor(getColor(R.color.text));
-            name.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+            name.setGravity(android.view.Gravity.CENTER);
+            name.setTextDirection(View.TEXT_DIRECTION_LOCALE);
             name.setMaxLines(1);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             row.addView(name, new LinearLayout.LayoutParams(0, -1, 1f));
-
-            TextView count = new TextView(this);
-            count.setId(android.R.id.text2);
-            count.setTextSize(12);
-            count.setTextColor(getColor(R.color.text_dim));
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
-            cp.setMarginStart(Ui.dp(this, 10));
-            row.addView(count, cp);
 
             ImageView chevron = new ImageView(this);
             chevron.setId(android.R.id.icon);
@@ -1268,7 +1262,7 @@ public class ChannelsActivity extends Activity {
         }
         final String[] data = catCards.get(pos);
         ((TextView) row.findViewById(android.R.id.text1)).setText(prettyGroup(data[0]));
-        ((TextView) row.findViewById(android.R.id.text2)).setText(getString(R.string.items_count, Ui.arabic(data[1])));
+        // عدد العناصر اتشال: الاسم لوحده في نص الصف
         row.setOnClickListener(v -> {
             selectedCat = data[0];
             catRows = false;
@@ -1402,13 +1396,9 @@ public class ChannelsActivity extends Activity {
                     num.setVisibility(View.GONE);
                 }
             }
-            String badge = Downloader.badge(ChannelsActivity.this, c.url);
-            String sub = badge != null ? badge : (c.group == null ? "" : c.group.trim());
-            // العنوان الفرعي بيقول تصنيف القناة نفسها، ومش بيتكرر لو هو نفس اسمها
-            if (sub.equalsIgnoreCase(c.name == null ? "" : c.name.trim())) sub = "";
-            group.setText(sub);
-            group.setVisibility(sub.isEmpty() ? View.GONE : View.VISIBLE);
-            group.setTextColor(getResources().getColor(badge != null ? R.color.accent : R.color.text_dim));
+            // صف القناة بقى الاسم بس، من غير وصف تحت
+            group.setText("");
+            group.setVisibility(View.GONE);
             letter.setText(Avatar.letter(c.name));
             letter.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Avatar.color(c.name)));
             if (Avatar.missing(c.logo)) {

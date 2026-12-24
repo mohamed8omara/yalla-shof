@@ -59,6 +59,8 @@
             <TextView
                 android:id="@+id/name"
                 android:layout_width="match_parent"
+                android:textDirection="locale"
+                android:gravity="center"
                 android:layout_height="wrap_content"
                 android:textColor="@color/cream"
                 android:textSize="14sp"
@@ -68,6 +70,8 @@
             <TextView
                 android:id="@+id/group"
                 android:layout_width="match_parent"
+                android:textDirection="locale"
+                android:gravity="start"
                 android:layout_height="wrap_content"
                 android:textColor="@color/faint"
                 android:textSize="11sp"

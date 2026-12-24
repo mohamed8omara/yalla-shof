@@ -6,6 +6,12 @@
 
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
+## [0.6.1] - 2026-12-24 (test build)
+
+- Category rows show the name only: the item count is gone, the name is centred, and the chevron stays at the far left. The same for films, series and live.
+- Channel rows in live lost the line under the name; the name alone, centred, like the category rows.
+- Names keep the locale text direction, so a Latin name is centred the same way as an Arabic one.
+
 ## [0.6.0] - 2026-12-24 (test build)
 - Category rows match the channel rows: the name on the right, the count on the left, a chevron at the far left, 72 high with the content centred, surface #132231 with a 1dp border, 16 side margin and 10 between the rows.
 
