@@ -317,4 +317,7 @@
     <string name="account_sources">المصادر المضافة: %1$d</string>
     <string name="account_downloads">مجلد التحميل</string>
     <string name="account_license">يلا نشوف مفتوح المصدر برخصة MIT — © Mohamed Omara</string>
+    <string name="detail_tab_episodes">الحلقات</string>
+    <string name="detail_tab_info">معلومات</string>
+    <string name="detail_tab_similar">مشابه</string>
 </resources>

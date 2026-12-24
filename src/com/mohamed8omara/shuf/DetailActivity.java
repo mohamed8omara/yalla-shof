@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -76,6 +77,27 @@ public class DetailActivity extends Activity {
         seasons = (LinearLayout) findViewById(R.id.seasons);
         episodes = (LinearLayout) findViewById(R.id.episodes);
         similar = (LinearLayout) findViewById(R.id.similar);
+
+        // التبويبات: الحلقات / معلومات / مشابه — نفس تقسيم اللوحة
+        final TextView tabEp = (TextView) findViewById(R.id.tab_episodes);
+        final TextView tabInfo = (TextView) findViewById(R.id.tab_info);
+        final TextView tabSim = (TextView) findViewById(R.id.tab_similar);
+        View.OnClickListener tabClick = v -> {
+            boolean ep = v.getId() == R.id.tab_episodes;
+            boolean info = v.getId() == R.id.tab_info;
+            showTab(ep, info, !ep && !info);
+            markTab(tabEp, ep);
+            markTab(tabInfo, info);
+            markTab(tabSim, !ep && !info);
+        };
+        tabEp.setOnClickListener(tabClick);
+        tabInfo.setOnClickListener(tabClick);
+        tabSim.setOnClickListener(tabClick);
+        // الافتراضي: الحلقات لو المسلسل فيه حلقات، وإلا معلومات
+        markTab(tabEp, false);
+        markTab(tabInfo, true);
+        markTab(tabSim, false);
+        showTab(false, true, false);
 
         ((TextView) findViewById(R.id.kind_badge)).setText(series ? R.string.detail_series : R.string.detail_movie);
         title.setText(name == null ? "" : name);
@@ -597,5 +619,38 @@ public class DetailActivity extends Activity {
 
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    /** يظهر قسم واحد من التلاتة ويخفي الباقي — الحالة بتتحسب من المحتوى نفسه كل مرة. */
+    private void showTab(boolean episodesOn, boolean infoOn, boolean similarOn) {
+        View seasonsLabel = findViewById(R.id.seasons_label);
+        View castView = findViewById(R.id.cast);
+        View castLabelView = findViewById(R.id.cast_label);
+        View simView = findViewById(R.id.similar);
+        View simLabel = findViewById(R.id.similar_label);
+        View hintView = findViewById(R.id.tmdb_hint);
+        boolean hasEpisodes = episodes != null && episodes.getChildCount() > 0;
+        boolean hasSeasons = seasons != null && seasons.getChildCount() > 0;
+        boolean hasSimilar = simView != null && ((ViewGroup) simView).getChildCount() > 0;
+        boolean hasCast = castView != null && ((TextView) castView).getText().length() > 0;
+        boolean hasOverview = overview != null && overview.getText().length() > 0;
+        if (seasons != null) seasons.setVisibility(episodesOn && hasSeasons ? View.VISIBLE : View.GONE);
+        if (seasonsLabel != null) seasonsLabel.setVisibility(episodesOn && hasSeasons ? View.VISIBLE : View.GONE);
+        if (episodes != null) episodes.setVisibility(episodesOn && hasEpisodes ? View.VISIBLE : View.GONE);
+        if (overview != null) overview.setVisibility(infoOn && hasOverview ? View.VISIBLE : View.GONE);
+        if (castView != null) castView.setVisibility(infoOn && hasCast ? View.VISIBLE : View.GONE);
+        if (castLabelView != null) castLabelView.setVisibility(infoOn && hasCast ? View.VISIBLE : View.GONE);
+        if (hintView != null && hintView.getTag() != null) hintView.setVisibility(infoOn ? View.VISIBLE : View.GONE);
+        if (simView != null) simView.setVisibility(similarOn && hasSimilar ? View.VISIBLE : View.GONE);
+        if (simLabel != null) simLabel.setVisibility(similarOn && hasSimilar ? View.VISIBLE : View.GONE);
+    }
+
+    /** التبويب المختار: كريمي بخط عريض وخط ذهبي تحته، والباقي باهت. */
+    private void markTab(TextView tab, boolean on) {
+        if (tab == null) return;
+        tab.setTextColor(getColor(on ? R.color.cream : R.color.faint));
+        tab.setTypeface(Ui.plex(this, on ? 600 : 500));
+        if (on) tab.setBackgroundResource(R.drawable.bg_tab_underline);
+        else tab.setBackground(null);
     }
 }

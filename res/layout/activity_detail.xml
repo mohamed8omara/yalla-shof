@@ -137,6 +137,57 @@
                 android:textSize="12sp"
                 android:visibility="gone" />
 
+            <!-- تبويبات: الحلقات / معلومات / مشابه -->
+            <LinearLayout
+                android:id="@+id/detail_tabs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/tab_episodes"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="10dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="@string/detail_tab_episodes"
+                    android:textColor="@color/cream"
+                    android:textSize="15sp"
+                    android:focusable="true" />
+
+                <TextView
+                    android:id="@+id/tab_info"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="22dp"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="10dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="@string/detail_tab_info"
+                    android:textColor="@color/faint"
+                    android:textSize="15sp"
+                    android:focusable="true" />
+
+                <TextView
+                    android:id="@+id/tab_similar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="22dp"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="10dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="@string/detail_tab_similar"
+                    android:textColor="@color/faint"
+                    android:textSize="15sp"
+                    android:focusable="true" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/overview"
                 android:layout_width="match_parent"
