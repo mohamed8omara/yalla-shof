@@ -94,6 +94,8 @@
     <string name="home_live_sub">كل القنوات بأقسامها</string>
     <string name="home_fav">المفضلة</string>
     <string name="home_fav_sub">القنوات اللي حفظتها</string>
+    <string name="open_failed">مش قادر أفتح العنصر ده</string>
+    <string name="detail_failed">حصلت مشكلة وأنا بعرض الصفحة دي</string>
     <string name="sections">الأقسام</string>
     <string name="all_movies">كل الأفلام</string>
     <string name="all_series">كل المسلسلات</string>

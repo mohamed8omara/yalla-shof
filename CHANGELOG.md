@@ -8,6 +8,21 @@
 
 ## [0.5.5] - 2026-12-24 (test build)
 
+- Opening a film or a series no longer swaps it for another title: the TMDB lookup is only used when its name matches the item that was tapped, so a lookalike can no longer replace the poster, the title or the story.
+- A failed episode request no longer takes the page down.
+- Crash on opening a film or a series: the detail page can no longer take the app down. It is built inside a guard, and if anything fails the page shows a short message with the reason and a back button instead of closing. Tapping an item is guarded the same way.
+- Category chips are back on all three sections: live shows the channel categories, films shows the film categories, series shows the series categories. Pick one and its list opens.
+- The chips start from the first category every time, so nothing is cut at the edge.
+- Category names from the playlist are shown in readable case, not all caps, in the same font as the rest of the screen. The name itself is not translated.
+- One balanced search row: the field takes the width and the stray reload circle next to it is gone; reload sits in the top bar only.
+- Channel numbers are their own column at the start of the row, before the name, in Arabic-Indic digits at a readable size.
+- The «الكل / المفضلة / استكمال المشاهدة» chips stay removed.
+- No settings or sources buttons anywhere: settings opens with a long press on the app name, and source management is inside settings.
+- Header icons rebuilt: one size, one weight, one flat surface colour, no gold border and no gradient.
+- The sources screen no longer bounces back to the last source when it is opened from inside the app.
+
+ - 2026-12-24 (test build)
+
 - The «المصادر» button is gone, and so is every settings button: no gear in the top bar and no settings card at the end of the home screen.
 - Settings now opens with a long press on the app name in the home header. Source management (add, edit, delete, switch) is inside Settings.
 - Header icons rebuilt: one size, one weight, one flat surface colour, no gold border and no gradient behind them. They are the same four everywhere: favourites, downloads, search, refresh.

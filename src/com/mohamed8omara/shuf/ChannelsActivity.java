@@ -125,7 +125,6 @@ public class ChannelsActivity extends Activity {
         if (posterMode()) {
             // a layout variant (the TV one) may not carry every view: never assume one exists
             hide(R.id.preview_box);
-            hide(R.id.catalog_search_row);
             android.widget.ImageButton action = findViewById(R.id.btn_settings);
             if (action != null) {
                 action.setImageResource(R.drawable.ic_search);
@@ -136,6 +135,11 @@ public class ChannelsActivity extends Activity {
         buildBottomNav();
         progress = findViewById(R.id.progress);
         status = findViewById(R.id.status);
+        hide(R.id.btn_reload);   // التحديث في الهيدر، مش جنب البحث
+        View headerRefresh = findViewById(R.id.btn_refresh);
+        if (headerRefresh != null) headerRefresh.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { reloadPlaylist(); }
+        });
         View searchAll = findViewById(R.id.btn_search);
         if (searchAll != null) {
             searchAll.setOnClickListener(new View.OnClickListener() {
@@ -475,12 +479,46 @@ public class ChannelsActivity extends Activity {
     }
 
     private void buildCats() {
-        // مفيش شرائط فوق: البث المباشر جواه قنواته، والأفلام جواها أفلامها، والمسلسلات جواها مسلسلاتها
-        pendingCat = null;
-        selectedCat = null;
-        catGrid = false;
-        catCards.clear();
-        if (cats != null) cats.removeAllViews();
+        if (pendingCat != null) {
+            selectedCat = pendingCat;
+            pendingCat = null;
+        }
+        if (cats == null) return;
+        cats.removeAllViews();
+        Map<String, Integer> counts = new java.util.LinkedHashMap<>();
+        for (Channel c : all) {
+            if (!inTab(c)) continue;
+            String group = c.group == null ? "" : c.group.trim();
+            if (group.isEmpty()) continue;
+            Integer n = counts.get(group);
+            counts.put(group, n == null ? 1 : n + 1);
+        }
+        for (Map.Entry<String, Integer> group : counts.entrySet())
+            addCategory(group.getKey(), prettyGroup(group.getKey()), group.getValue());
+        // الشريط يبدأ من أول تصنيف كل مرة، مش من نصّه
+        final View rail = (View) cats.getParent();
+        if (rail instanceof android.widget.HorizontalScrollView) {
+            rail.post(new Runnable() {
+                @Override public void run() { rail.scrollTo(0, 0); }
+            });
+        }
+    }
+
+    /** أسماء المجموعات جاية من المصدر بحروف كابيتال: بتتعرض مقروءة من غير ما تتغيّر */
+    private static String prettyGroup(String g) {
+        if (g == null || g.isEmpty()) return "";
+        boolean hasLower = false;
+        for (int i = 0; i < g.length(); i++) if (Character.isLowerCase(g.charAt(i))) { hasLower = true; break; }
+        if (hasLower) return g;
+        StringBuilder sb = new StringBuilder();
+        for (String w : g.split("\\s+")) {
+            if (w.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(' ');
+            if (w.length() <= 3) sb.append(w.toUpperCase(java.util.Locale.ROOT));
+            else sb.append(w.substring(0, 1).toUpperCase(java.util.Locale.ROOT))
+                    .append(w.substring(1).toLowerCase(java.util.Locale.ROOT));
+        }
+        return sb.length() == 0 ? g : sb.toString();
     }
 
     /** Shows or hides the categories rail, and keeps the button saying what it will do. */
@@ -502,8 +540,7 @@ public class ChannelsActivity extends Activity {
     private void addCategory(String key, String label, Integer count) {
         boolean selected = java.util.Objects.equals(key, selectedCat);
         TextView chip = new TextView(this);
-        chip.setText(posterMode() && count != null
-                ? label + "  ·  " + Ui.arabic(String.valueOf(count)) : label);
+        chip.setText(count != null ? label + "  ·  " + Ui.arabic(String.valueOf(count)) : label);
         chip.setTextSize(13);
         chip.setTypeface(Ui.plex(this, selected ? 600 : 500));
         chip.setTextColor(getColor(selected ? R.color.accent_ink : R.color.secondary));
@@ -755,6 +792,14 @@ public class ChannelsActivity extends Activity {
     }
 
     private void play(Channel c) {
+        try {
+            playOrOpen(c);
+        } catch (Throwable t) {
+            Ui.toast(this, getString(R.string.open_failed) + "\n" + t);
+        }
+    }
+
+    private void playOrOpen(Channel c) {
         if (c.series && c.id != null && c.id.startsWith("series:")) {
             Intent d = new Intent(this, DetailActivity.class);
             d.putExtra("name", c.name);
@@ -1261,9 +1306,15 @@ public class ChannelsActivity extends Activity {
             card.setAlpha(!selMode || selSet.contains(c) ? 1f : 0.55f);
             final TextView letter = v.findViewById(R.id.letter);
             final ImageView cover = logo;
-            String number = store.showNumbers() && c.num > 0 ? Ui.arabic(String.valueOf(c.num)) + "  " : "";
-            name.setText(number + (c.name == null ? "" : c.name));
-            if (num != null) num.setVisibility(View.GONE);
+            name.setText(c.name == null ? "" : c.name);
+            if (num != null) {
+                if (store.showNumbers() && c.num > 0) {
+                    num.setVisibility(View.VISIBLE);
+                    num.setText(Ui.arabic(String.valueOf(c.num)));
+                } else {
+                    num.setVisibility(View.GONE);
+                }
+            }
             String badge = Downloader.badge(ChannelsActivity.this, c.url);
             String sub = badge != null ? badge : (c.group == null ? "" : c.group.trim());
             // العنوان الفرعي بيقول تصنيف القناة نفسها، ومش بيتكرر لو هو نفس اسمها

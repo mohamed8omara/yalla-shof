@@ -16,6 +16,15 @@
         android:focusable="true"
         android:descendantFocusability="blocksDescendants">
 
+        <TextView
+            android:id="@+id/num"
+            android:layout_width="26dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textColor="@color/text_dim"
+            android:textSize="14sp"
+            android:maxLines="1" />
+
         <FrameLayout
             android:layout_width="64dp"
             android:layout_height="48dp">
@@ -66,11 +75,5 @@
                 android:ellipsize="end" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/num"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/faint"
-            android:textSize="11sp" />
     </LinearLayout>
 </FrameLayout>

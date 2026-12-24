@@ -45,6 +45,55 @@ public class DetailActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        try {
+            build();
+        } catch (Throwable t) {
+            showFailure(t);
+        }
+    }
+
+    /** شاشة بديلة بسيطة بدل ما التطبيق يقفل لو حاجة في الصفحة وقعت */
+    private void showFailure(Throwable t) {
+        try {
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setBackgroundColor(0xFF0E1620);
+            box.setGravity(Gravity.CENTER);
+            int pad = (int) (24 * getResources().getDisplayMetrics().density);
+            box.setPadding(pad, pad, pad, pad);
+            TextView head = new TextView(this);
+            head.setText(name == null ? getString(R.string.app_name) : name);
+            head.setTextColor(0xFFF2F5F8);
+            head.setTextSize(18);
+            head.setGravity(Gravity.CENTER);
+            box.addView(head);
+            TextView why = new TextView(this);
+            why.setText(getString(R.string.detail_failed) + "\n" + t);
+            why.setTextColor(0xFF9FB0C0);
+            why.setTextSize(12);
+            why.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = pad / 2;
+            box.addView(why, lp);
+            TextView back = new TextView(this);
+            back.setText(R.string.back);
+            back.setTextColor(0xFF061A24);
+            back.setBackgroundResource(R.drawable.bg_chip_selected);
+            back.setPadding(pad, pad / 2, pad, pad / 2);
+            back.setGravity(Gravity.CENTER);
+            back.setFocusable(true);
+            back.setOnClickListener(v -> finish());
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
+            bl.topMargin = pad;
+            bl.gravity = Gravity.CENTER;
+            box.addView(back, bl);
+            setContentView(box);
+        } catch (Throwable ignored) {
+            finish();
+        }
+    }
+
+    private void build() {
         Ui.tint(getWindow());
         setContentView(R.layout.activity_detail);
         store = Store.get(this);
@@ -137,6 +186,25 @@ public class DetailActivity extends Activity {
         }
     }
 
+    /** الاسم اللي المستخدم داس عليه مقابل الاسم اللي TMDB رجّعه. */
+    private static boolean sameTitle(String mine, String theirs) {
+        String a = norm(mine), b = norm(theirs);
+        if (a.isEmpty() || b.isEmpty()) return false;
+        return a.equals(b) || a.startsWith(b) || b.startsWith(a);
+    }
+
+    private static String norm(String s) {
+        if (s == null) return "";
+        String lower = s.toLowerCase(java.util.Locale.ROOT);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lower.length(); i++) {
+            char ch = lower.charAt(i);
+            if (Character.isLetterOrDigit(ch)) sb.append(ch);
+            else if (Character.isWhitespace(ch)) sb.append(' ');
+        }
+        return sb.toString().trim();
+    }
+
     private boolean isPanelSeries() {
         return seriesId != null && !seriesId.isEmpty();
     }
@@ -159,7 +227,9 @@ public class DetailActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         if (isFinishing()) return;
-                        if (found == null) { showPanelOnly(); return; }
+                        // TMDB بيرجّع أقرب نتيجة بالاسم، وساعات حاجة تانية خالص:
+                        // مش بنقبل النتيجة غير لو الاسم نفسه، وإلا الصفحة تفضل على بيانات المصدر
+                        if (found == null || !sameTitle(name, found.title)) { showPanelOnly(); return; }
                         item = found;
                         if (found.rating != null && !found.rating.isEmpty()) {
                             store.putRating(sourceId, key, found.rating);
@@ -246,7 +316,7 @@ public class DetailActivity extends Activity {
                     @Override public void run() {
                         if (isFinishing()) return;
                         episodes.removeAllViews();
-                        if (eps.isEmpty()) {
+                        if (eps == null || eps.isEmpty()) {
                             TextView t = new TextView(DetailActivity.this);
                             t.setText(R.string.detail_no_match);
                             t.setTextColor(getResources().getColor(R.color.text_dim));
