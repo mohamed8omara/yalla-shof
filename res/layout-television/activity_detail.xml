@@ -91,6 +91,12 @@
                         android:maxLines="3"
                         android:ellipsize="end" />
 
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_titer_line" />
+
                     <TextView
                         android:id="@+id/meta"
                         android:layout_width="match_parent"
@@ -114,7 +120,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="55.2dp"
                 android:layout_marginTop="16.8dp"
-                android:background="@drawable/bg_button_primary"
+                android:background="@drawable/bg_gold_pill"
                 android:gravity="center"
                 android:text="@string/play"
                 android:textColor="@color/accent_ink"

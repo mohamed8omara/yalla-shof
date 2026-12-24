@@ -63,7 +63,9 @@ public class DetailActivity extends Activity {
         });
 
         title = (TextView) findViewById(R.id.title);
+        title.setTypeface(Ui.display(this));
         meta = (TextView) findViewById(R.id.meta);
+        meta.setTypeface(Ui.plex(this, 500));
         genres = (TextView) findViewById(R.id.genres);
         overview = (TextView) findViewById(R.id.overview);
         cast = (TextView) findViewById(R.id.cast);

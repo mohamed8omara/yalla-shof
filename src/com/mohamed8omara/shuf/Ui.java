@@ -27,6 +27,53 @@ public final class Ui {
         return b.toString();
     }
 
+
+    // ---- «دار السينما»: الخطوط والتوقيع البصري ---------------------------------
+
+    /** Noto Naskh Arabic Bold: العناوين المصوّرة بس (اسم الفيلم/المسلسل). */
+    public static android.graphics.Typeface display(Context c) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) return c.getResources().getFont(R.font.naskh_bold);
+        } catch (Throwable ignored) { }
+        return android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD);
+    }
+
+    /** IBM Plex Sans Arabic بوزن 400/500/600/700 — يرجع لخط النظام على الإصدارات الأقدم. */
+    public static android.graphics.Typeface plex(Context c, int weight) {
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            try {
+                int id = weight >= 700 ? R.font.plex_bold
+                        : weight >= 600 ? R.font.plex_semibold
+                        : weight >= 500 ? R.font.plex_medium
+                        : R.font.plex_regular;
+                return c.getResources().getFont(id);
+            } catch (Throwable ignored) { }
+        }
+        android.graphics.Typeface base = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL);
+        return weight >= 600 ? android.graphics.Typeface.create(base, android.graphics.Typeface.BOLD) : base;
+    }
+
+    /**
+     * شريط التيتر: خط ذهبي رفيع فوق سطر البيانات (السنة · المدة · النوع · اللغة).
+     * التوقيع البصري بيتكرر تحت كل عنوان في التطبيق.
+     */
+    public static android.view.View titer(Context c, String meta) {
+        android.widget.LinearLayout box = new android.widget.LinearLayout(c);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        android.view.View line = new android.view.View(c);
+        line.setBackgroundColor(c.getResources().getColor(R.color.gold));
+        box.addView(line, new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(c, 1))));
+        android.widget.TextView text = new android.widget.TextView(c);
+        text.setText(meta == null ? "" : meta);
+        text.setTextColor(c.getResources().getColor(R.color.secondary));
+        text.setTextSize(12);
+        text.setTypeface(plex(c, 400));
+        text.setPadding(0, dp(c, 8), 0, dp(c, 8));
+        box.addView(text);
+        return box;
+    }
+
     public static void toast(Context c, String msg) {
         if (msg == null) return;
         Toast.makeText(c, msg, Toast.LENGTH_SHORT).show();

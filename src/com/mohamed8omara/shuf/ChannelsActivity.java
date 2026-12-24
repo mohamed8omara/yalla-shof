@@ -1020,6 +1020,7 @@ public class ChannelsActivity extends Activity {
             buildCats(); filter();
         });
         title.setText(c.name == null ? "" : c.name);
+        title.setTypeface(Ui.plex(this, 500));
         TextView q = row.findViewById(R.id.q_chip);
         TextView yr = row.findViewById(R.id.year);
         TextView epChip = row.findViewById(R.id.ep_chip);

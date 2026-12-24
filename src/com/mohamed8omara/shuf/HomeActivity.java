@@ -138,10 +138,10 @@ public class HomeActivity extends Activity {
             Intent i = new Intent(this, SearchActivity.class);
             i.putExtra("source", source.id);
             startActivity(i);
-        }), new LinearLayout.LayoutParams(dp(38), dp(38)));
-        LinearLayout.LayoutParams refreshParams = new LinearLayout.LayoutParams(dp(38), dp(38));
+        }), new LinearLayout.LayoutParams(dp(40), dp(40)));
+        LinearLayout.LayoutParams refreshParams = new LinearLayout.LayoutParams(dp(40), dp(40));
         refreshParams.setMarginStart(dp(8));
-        bar.addView(iconButton(R.drawable.ic_refresh, R.string.home_reload_008, v -> {
+        bar.addView(iconButton(R.drawable.ic_refresh_cw, R.string.home_reload_008, v -> {
             playlist = null;
             rebuild();
             loadInBackground();
@@ -155,16 +155,15 @@ public class HomeActivity extends Activity {
         logo.setImageResource(R.drawable.logo_mark);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         mark.addView(logo, new LinearLayout.LayoutParams(dp(26), dp(26)));
-        TextView word = text(R.string.app_name, 18, R.color.text);
-        word.setTypeface(null, Typeface.BOLD);
+        TextView word = text(R.string.app_name, 19, R.color.text);
+        word.setTypeface(Ui.display(this));
         LinearLayout.LayoutParams wordParams = new LinearLayout.LayoutParams(-2, -2);
         wordParams.setMarginStart(dp(6));
         mark.addView(word, wordParams);
 
-        TextView account = text(R.string.account, 14, R.color.accent);
-        account.setPadding(dp(8), dp(6), dp(8), dp(6));
-        account.setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
-        bar.addView(account);
+        bar.addView(iconButton(R.drawable.ic_user, R.string.account,
+                v -> startActivity(new Intent(this, AccountActivity.class))),
+                new LinearLayout.LayoutParams(dp(40), dp(40)));
         bar.addView(iconButton(R.drawable.ic_settings, R.string.settings,
                 v -> startActivity(new Intent(this, SettingsActivity.class))),
                 new LinearLayout.LayoutParams(dp(38), dp(38)));
@@ -193,7 +192,7 @@ public class HomeActivity extends Activity {
         pages.setOrientation(LinearLayout.HORIZONTAL);
         pages.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         slider.addView(pages, new LinearLayout.LayoutParams(-2, -2));
-        heroBox.addView(slider, new LinearLayout.LayoutParams(-1, dp(178)));
+        heroBox.addView(slider, new LinearLayout.LayoutParams(-1, dp(250)));
 
         final LinearLayout dots = new LinearLayout(this);
         dots.setOrientation(LinearLayout.HORIZONTAL);
@@ -251,27 +250,50 @@ public class HomeActivity extends Activity {
         page.addView(body, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
         if (item != null) {
-            TextView kind = text(item.series ? R.string.home_series : item.vod ? R.string.home_movies : R.string.home_live_008, 11, R.color.accent);
+            TextView kind = text(item.series ? R.string.home_series : item.vod ? R.string.home_movies : R.string.home_live_008, 11, R.color.gold);
             kind.setGravity(Gravity.START);
+            kind.setLetterSpacing(0.06f);
             body.addView(kind);
-            TextView name = text(0, 20, R.color.text);
+            TextView name = text(0, 26, R.color.cream);
             name.setText(item.name);
-            name.setTypeface(null, Typeface.BOLD);
+            name.setTypeface(Ui.display(this));
             name.setGravity(Gravity.START);
             name.setMaxLines(1);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             body.addView(name);
+
+            // التوقيع البصري: خط ذهبي رفيع فوق سطر البيانات
+            body.addView(Ui.titer(this, item.series ? getString(R.string.home_series) : item.vod ? getString(R.string.home_movies) : getString(R.string.home_live_008)));
+
+            LinearLayout actions = new LinearLayout(this);
+            actions.setOrientation(LinearLayout.HORIZONTAL);
+            actions.setGravity(Gravity.CENTER_VERTICAL);
             TextView watch = new TextView(this);
             watch.setText(R.string.watch_now);
-            watch.setTextSize(12);
-            watch.setTypeface(null, Typeface.BOLD);
+            watch.setTextSize(15);
+            watch.setTypeface(Ui.plex(this, 600));
             watch.setTextColor(getColor(R.color.accent_ink));
             watch.setGravity(Gravity.CENTER);
-            watch.setBackgroundResource(R.drawable.bg_rail_selected);
-            watch.setPadding(dp(14), 0, dp(14), 0);
+            watch.setBackgroundResource(R.drawable.bg_gold_pill);
+            watch.setPadding(dp(22), 0, dp(22), 0);
             watch.setOnClickListener(v -> openItem(item));
-            LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-2, dp(34));
-            wp.topMargin = dp(8);
-            body.addView(watch, wp);
+            actions.addView(watch, new LinearLayout.LayoutParams(0, dp(46), 1f));
+
+            ImageView fav = roundButton(R.drawable.ic_plus, R.color.cream);
+            fav.setOnClickListener(v -> { store.toggleFavorite(source.id, item.key()); rebuild(); });
+            LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(dp(46), dp(46));
+            fp.setMarginStart(dp(10));
+            actions.addView(fav, fp);
+
+            ImageView get = roundButton(R.drawable.ic_download, R.color.cream);
+            get.setOnClickListener(v -> DownloadSelection.enqueue(this, java.util.Collections.singletonList(item)));
+            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(dp(46), dp(46));
+            gp.setMarginStart(dp(10));
+            actions.addView(get, gp);
+
+            LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, -2);
+            ap.topMargin = dp(10);
+            body.addView(actions, ap);
         } else {
             TextView name = text(R.string.app_name, 20, R.color.text);
             name.setTypeface(null, Typeface.BOLD);
@@ -285,12 +307,12 @@ public class HomeActivity extends Activity {
         return page;
     }
 
-    /** One coloured shortcut: icon, title, and how many items it holds. */
+    /** One shortcut: a surface card, a gold glyph, the title and how many items it holds. */
     private View section(int label, int icon, int background, View.OnClickListener click) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setBackgroundResource(background);
+        card.setBackgroundResource(R.drawable.bg_card);
         card.setPadding(dp(12), 0, dp(12), 0);
         card.setFocusable(true);
         card.setOnClickListener(click);
@@ -298,21 +320,19 @@ public class HomeActivity extends Activity {
 
         ImageView glyph = new ImageView(this);
         glyph.setImageResource(icon);
-        glyph.setColorFilter(0xFFFFFFFF);
-        card.addView(glyph, new LinearLayout.LayoutParams(dp(28), dp(28)));
+        glyph.setColorFilter(getColor(R.color.gold));
+        card.addView(glyph, new LinearLayout.LayoutParams(dp(26), dp(26)));
 
         LinearLayout labels = new LinearLayout(this);
         labels.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1f);
         p.setMarginStart(dp(9));
         card.addView(labels, p);
-        TextView title = text(label, 14, R.color.text);
-        title.setTypeface(null, Typeface.BOLD);
+        TextView title = text(label, 15, R.color.cream);
+        title.setTypeface(Ui.plex(this, 600));
         title.setGravity(Gravity.START);
-        title.setTextColor(0xFFFFFFFF);
         labels.addView(title);
-        TextView count = text(0, 11, R.color.text_dim);
-        count.setTextColor(0xCCFFFFFF);
+        TextView count = text(0, 11, R.color.faint);
         count.setGravity(Gravity.START);
         count.setTag("count:" + label);
         labels.addView(count);
@@ -475,15 +495,16 @@ public class HomeActivity extends Activity {
         TextView mark = text(0, 12, R.color.accent);
         mark.setText(emoji);
         head.addView(mark);
-        TextView title = text(label, 13, R.color.text);
-        title.setTypeface(null, Typeface.BOLD);
+        TextView title = text(label, 17, R.color.cream);
+        title.setTypeface(Ui.plex(this, 600));
         title.setGravity(Gravity.START);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1f);
         tp.setMarginStart(dp(5));
         head.addView(title, tp);
         if (tab >= 0) {
-            TextView more = text(R.string.more, 11, R.color.text_dim);
-            more.setText(getString(R.string.more) + "  \u2190");
+            TextView more = text(R.string.more, 12, R.color.gold);
+            more.setText(getString(R.string.more) + "  \u2039");
+            more.setTypeface(Ui.plex(this, 500));
             more.setOnClickListener(v -> open(tab, false));
             head.addView(more);
         }
@@ -545,13 +566,22 @@ public class HomeActivity extends Activity {
         frame.addView(download, dlParams);
         download.setOnClickListener(v -> DownloadSelection.enqueue(this, java.util.Collections.singletonList(c)));
 
-        TextView name = text(0, 10, R.color.text);
+        TextView name = text(0, 12, R.color.cream);
         name.setText(c.name);
-        name.setMaxLines(2);
+        name.setTypeface(Ui.plex(this, 500));
+        name.setMaxLines(1);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         name.setGravity(Gravity.START);
         LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(-1, -2);
-        nameParams.topMargin = dp(4);
+        nameParams.topMargin = dp(6);
         card.addView(name, nameParams);
+
+        TextView meta = text(0, 11, R.color.faint);
+        meta.setText(c.series ? getString(R.string.home_series) : c.vod ? getString(R.string.home_movies) : getString(R.string.home_live_008));
+        meta.setGravity(Gravity.START);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
+        mp.topMargin = dp(2);
+        card.addView(meta, mp);
         return card;
     }
 
@@ -566,12 +596,24 @@ public class HomeActivity extends Activity {
 
     private void buildNav() {
         nav.removeAllViews();
+        nav.setBackgroundColor(getColor(R.color.ink));
         navItem(NAV, R.string.home_nav, R.drawable.ic_home, v -> { });
         navItem(NAV_LIVE, R.string.home_live_008, R.drawable.ic_tv, v -> open(0, false));
-        navItem(NAV_MOVIES, R.string.home_movies, R.drawable.ic_movie_home, v -> open(1, false));
-        navItem(NAV_SERIES, R.string.home_series, R.drawable.ic_series_home, v -> open(3, false));
+        navItem(NAV_MOVIES, R.string.home_movies, R.drawable.ic_film, v -> open(1, false));
+        navItem(NAV_SERIES, R.string.home_series, R.drawable.ic_clapperboard, v -> open(3, false));
         navItem(NAV_SETTINGS, R.string.settings, R.drawable.ic_settings,
                 v -> startActivity(new Intent(this, SettingsActivity.class)));
+    }
+
+    /** A round outline button on the hero: cream glyph on the ink surface. */
+    private ImageView roundButton(int icon, int color) {
+        ImageView v = new ImageView(this);
+        v.setImageResource(icon);
+        v.setColorFilter(getColor(color));
+        v.setBackgroundResource(R.drawable.bg_circle_dark);
+        v.setPadding(dp(12), dp(12), dp(12), dp(12));
+        v.setFocusable(true);
+        return v;
     }
 
     private void navItem(int which, int label, int icon, View.OnClickListener click) {
@@ -584,9 +626,10 @@ public class HomeActivity extends Activity {
         boolean on = which == NAV;
         ImageView glyph = new ImageView(this);
         glyph.setImageResource(icon);
-        glyph.setColorFilter(getColor(on ? R.color.accent : R.color.text_dim));
-        item.addView(glyph, new LinearLayout.LayoutParams(dp(19), dp(19)));
-        TextView name = text(label, 10, on ? R.color.accent : R.color.text_dim);
+        glyph.setColorFilter(getColor(on ? R.color.gold : R.color.faint));
+        item.addView(glyph, new LinearLayout.LayoutParams(dp(21), dp(21)));
+        TextView name = text(label, 10, on ? R.color.gold : R.color.faint);
+        name.setTypeface(Ui.plex(this, on ? 600 : 500));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
         p.topMargin = dp(3);
         item.addView(name, p);
