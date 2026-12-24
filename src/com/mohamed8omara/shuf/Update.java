@@ -55,9 +55,9 @@ public final class Update {
     }
 
     /** Arabic by default, English when the phone is set to English. */
+    /** التطبيق عربي بالكامل: النص الإنجليزي مش بيتعرض حتى لو لغة الجهاز إنجليزي. */
     static String t(String ar, String en) {
-        String lang = Locale.getDefault().getLanguage();
-        return lang != null && lang.toLowerCase(Locale.US).startsWith("en") ? en : ar;
+        return ar;
     }
 
     static int curCode(Context c) {

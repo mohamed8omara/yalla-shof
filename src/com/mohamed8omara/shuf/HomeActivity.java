@@ -749,7 +749,7 @@ public class HomeActivity extends Activity {
     private void about() {
         new android.app.AlertDialog.Builder(this)
                 .setTitle(R.string.about_app)
-                .setMessage(R.string.about_body)
+                .setMessage(getString(R.string.about_body, versionName()))
                 .setPositiveButton(R.string.close, null)
                 .show();
     }
@@ -880,4 +880,7 @@ public class HomeActivity extends Activity {
         }
         return out;
     }
+
+    /** الإصدار الحقيقي من الحزمة. */
+    private String versionName() { return Ui.versionName(this); }
 }

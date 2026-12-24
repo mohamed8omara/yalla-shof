@@ -40,7 +40,7 @@ public class SettingsActivity extends Activity {
         valueAspect = findViewById(R.id.value_aspect);
         valueBuffer = findViewById(R.id.value_buffer);
         ((TextView) findViewById(R.id.about)).setText(
-                getString(R.string.about_body) + "\n\n" + EngineFactory.ABOUT_ENGINE);
+                getString(R.string.about_body, versionName()) + "\n\n" + EngineFactory.ABOUT_ENGINE);
 
         final Switch numbers = findViewById(R.id.sw_numbers);
         numbers.setChecked(store.showNumbers());
@@ -189,6 +189,11 @@ public class SettingsActivity extends Activity {
         Ui.focusLift(rowSources, 1.01f);
 
         // مفتاح TMDB: مقفول افتراضياً، وبيفتح/يقفل كل تكامل TMDB فوراً
+        final TextView tmdbSub = findViewById(R.id.tmdb_sub);
+        if (tmdbSub != null) {
+            boolean saved = store.tmdbKey() != null && !store.tmdbKey().trim().isEmpty();
+            tmdbSub.setText(saved ? R.string.tmdb_key_saved : R.string.tmdb_key_missing);
+        }
         final android.widget.Switch swTmdb = findViewById(R.id.sw_tmdb);
         swTmdb.setChecked(store.tmdbEnabled());
         swTmdb.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
@@ -361,4 +366,7 @@ public class SettingsActivity extends Activity {
                     }
                 }).show();
     }
+
+    /** الإصدار الحقيقي من الحزمة. */
+    private String versionName() { return Ui.versionName(this); }
 }

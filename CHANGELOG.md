@@ -6,6 +6,12 @@
 
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
+## [0.6.5] - 2026-12-24 (test build)
+
+- «حول التطبيق» shows the real version read from the package, not a number typed in the code.
+- Every update line is Arabic now: the update check, the current version line, the daily switch and its explanation. English text no longer appears whatever the phone language is.
+- The TMDB row shows the key state: «المفتاح متحفظ على الجهاز» or «مفيش مفتاح متحفظ» with the link to add or change it.
+
 ## [0.6.4] - 2026-12-24 (test build)
 - Settings has a clear «إضافة أو تغيير المفتاح ›» link inside the TMDB row, so the key screen is one tap away.
 - The dark bar on top of the film and series page is gone entirely: the page starts with the poster and the name, and the back arrow floats over the content with no bar behind it.
