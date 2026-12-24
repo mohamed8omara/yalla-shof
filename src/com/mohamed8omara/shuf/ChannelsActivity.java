@@ -65,6 +65,8 @@ public class ChannelsActivity extends Activity {
     private boolean loading;
     /** «الكل» بيعرض الأقسام الأساسية الأول، مش قايمة أفلام أو مسلسلات مبعثرة. */
     private boolean catGrid;
+    /** شاشة الأفلام/المسلسلات بتفتح على التصنيفات كصفوف تحت بعضها زي قايمة القنوات. */
+    private boolean catRows;
     private int page = 90;                 // قد إيه من القسم ظاهر دلوقتي
     private int matched;                   // القسم فيه قد إيه بالكل
     private final List<String[]> catCards = new ArrayList<>();
@@ -116,10 +118,9 @@ public class ChannelsActivity extends Activity {
         }
         tab = getIntent().getIntExtra(EXTRA_TAB, 0);
         pendingCat = getIntent().getStringExtra(EXTRA_CAT);
-        // شريط الشرائط اللي فوق اتشال خلاص: القسم بيفتح على قايمته على طول
-        hide(R.id.cat_bar);
         selectedCat = null;
         catGrid = false;
+        catRows = posterMode() && tab != 2;
         ((TextView) findViewById(R.id.source_name)).setText(tab == 2 ? getString(R.string.home_fav)
                 : posterMode() ? getString(tab == 1 ? R.string.home_movies : R.string.home_series) : source.name);
         if (posterMode()) {
@@ -240,7 +241,7 @@ public class ChannelsActivity extends Activity {
             }
         });
         findViewById(R.id.btn_back).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { finish(); }
+            @Override public void onClick(View v) { backOut(); }
         });
         findViewById(R.id.btn_refresh).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { load(true); }
@@ -485,6 +486,7 @@ public class ChannelsActivity extends Activity {
         }
         if (cats == null) return;
         cats.removeAllViews();
+        catCards.clear();
         Map<String, Integer> counts = new java.util.LinkedHashMap<>();
         for (Channel c : all) {
             if (!inTab(c)) continue;
@@ -493,8 +495,10 @@ public class ChannelsActivity extends Activity {
             Integer n = counts.get(group);
             counts.put(group, n == null ? 1 : n + 1);
         }
-        for (Map.Entry<String, Integer> group : counts.entrySet())
+        for (Map.Entry<String, Integer> group : counts.entrySet()) {
+            catCards.add(new String[]{group.getKey(), String.valueOf(group.getValue())});
             addCategory(group.getKey(), prettyGroup(group.getKey()), group.getValue());
+        }
         // الشريط يبدأ من أول تصنيف كل مرة، مش من نصّه
         final View rail = (View) cats.getParent();
         if (rail instanceof android.widget.HorizontalScrollView) {
@@ -558,7 +562,8 @@ public class ChannelsActivity extends Activity {
             exitSelect();
             selectedCat = key;
             // «الكل» في الأفلام والمسلسلات بيعرض الأقسام الأساسية الأول
-            catGrid = SECTIONS.equals(key);
+            catGrid = false;
+            catRows = false;
             page = 90;
             buildCats();
             filter();
@@ -570,7 +575,9 @@ public class ChannelsActivity extends Activity {
     private void filter() {
         shown.clear();
         List<Channel> full = new ArrayList<>();
-        if (catGrid) {
+        if (catRows) {
+            matched = catCards.size();
+        } else if (catGrid) {
             matched = catCards.size();
         } else {
             if (posterMode() && tab == 3 && RESUME.equals(selectedCat)) full.addAll(store.watchingEpisodes(source.id));
@@ -617,7 +624,7 @@ public class ChannelsActivity extends Activity {
     /** زرار «إظهار المزيد» تحت القسم: بيكمّل نفس القسم بدل ما يقطعه. */
     private void updateMore() {
         if (moreFooter == null) return;
-        boolean more = !catGrid && matched > shown.size();
+        boolean more = !catRows && !catGrid && matched > shown.size();
         moreFooter.setVisibility(more ? View.VISIBLE : View.GONE);
         if (more && moreLabel != null) {
             moreLabel.setText(getString(R.string.show_more, Ui.arabic(String.valueOf(matched - shown.size()))));
@@ -652,8 +659,23 @@ public class ChannelsActivity extends Activity {
         visibility(previewPlay, previewChannel == null ? View.GONE : View.VISIBLE);
     }
 
+    private void backOut() {
+        if (!catRows && posterMode()) {
+            // الرجوع من تصنيف يرجّعك لقايمة التصنيفات
+            catRows = true;
+            selectedCat = null;
+            catGrid = false;
+            page = 90;
+            filter();
+            return;
+        }
+        finish();
+    }
+
     @Override public void onBackPressed() {
-        if (selMode) exitSelect(); else super.onBackPressed();
+        if (selMode) { exitSelect(); return; }
+        if (!catRows && posterMode()) { backOut(); return; }
+        super.onBackPressed();
     }
 
     /** Nothing plays on its own: the muted preview starts only when the user taps it. */
@@ -1094,15 +1116,16 @@ public class ChannelsActivity extends Activity {
         TextView q = row.findViewById(R.id.q_chip);
         TextView yr = row.findViewById(R.id.year);
         TextView epChip = row.findViewById(R.id.ep_chip);
-        if (epChip != null) {
+        // عدد الحلقات بقى شارة على البوستر نفسها
+        if (epChip != null) epChip.setVisibility(View.GONE);
+        TextView epBadge = row.findViewById(R.id.ep_badge);
+        if (epBadge != null) {
             int total = store.episodeCount(source.id, c.key());
             if (total > 0) {
-                int seen = watchedEpisodes(source.id, c.key());
-                epChip.setVisibility(View.VISIBLE);
-                epChip.setText(getString(R.string.ep_progress,
-                        Ui.arabic(String.valueOf(seen)), Ui.arabic(String.valueOf(total))));
+                epBadge.setVisibility(View.VISIBLE);
+                epBadge.setText(getString(R.string.ep_badge, Ui.arabic(String.valueOf(total))));
             } else {
-                epChip.setVisibility(View.GONE);
+                epBadge.setVisibility(View.GONE);
             }
         }
         TextView rate = row.findViewById(R.id.rating);
@@ -1113,9 +1136,13 @@ public class ChannelsActivity extends Activity {
             q.setVisibility(quality == null ? View.GONE : View.VISIBLE);
             if (quality != null) q.setText(quality);
         }
+        String group = prettyGroup(c.group == null ? "" : c.group.trim());
+        String extra = c.episodeDuration != null && !c.episodeDuration.isEmpty()
+                ? Ui.arabic(c.episodeDuration) : (year == null ? "" : Ui.arabic(year));
+        String sub = group.isEmpty() ? extra : (extra.isEmpty() ? group : group + "  ·  " + extra);
         if (yr != null) {
-            yr.setVisibility(year == null ? View.GONE : View.VISIBLE);
-            if (year != null) yr.setText(Ui.arabic(year));
+            yr.setVisibility(sub.isEmpty() ? View.GONE : View.VISIBLE);
+            if (!sub.isEmpty()) yr.setText(sub);
         }
         if (rate != null && star != null) {
             String r = store.rating(source.id, c.key());
@@ -1193,6 +1220,32 @@ public class ChannelsActivity extends Activity {
             }
         }
         return row;
+    }
+
+    /** تصنيف كصف زي صف القناة: الاسم يمين، العدد شمال، وسهم تدخل منه. */
+    private View catListRow(int pos, View convert, ViewGroup parent) {
+        View v = convert != null ? convert
+                : LayoutInflater.from(this).inflate(R.layout.item_channel, parent, false);
+        final String[] row = catCards.get(pos);
+        TextView name = v.findViewById(R.id.name);
+        TextView group = v.findViewById(R.id.group);
+        TextView num = v.findViewById(R.id.num);
+        View logo = v.findViewById(R.id.logo);
+        View letter = v.findViewById(R.id.letter);
+        View card = v.findViewById(R.id.card);
+        if (name != null) name.setText(prettyGroup(row[0]));
+        if (group != null) group.setText(getString(R.string.items_count, Ui.arabic(row[1])));
+        if (num != null) num.setVisibility(View.GONE);
+        if (logo != null) logo.setVisibility(View.GONE);
+        if (letter != null) letter.setVisibility(View.GONE);
+        card.setOnClickListener(v2 -> {
+            selectedCat = row[0];
+            catRows = false;
+            catGrid = false;
+            page = 90;
+            filter();
+        });
+        return v;
     }
 
     /** The main lists of the section, as cards: pick one to see what is inside it. */
@@ -1280,11 +1333,13 @@ public class ChannelsActivity extends Activity {
 
     private class RowAdapter extends BaseAdapter {
         @Override public int getCount() {
+            if (catRows) return catCards.size();
             if (catGrid) return (catCards.size() + 2) / 3;
             if (posterMode()) return (shown.size() + 2) / 3;
             return shown.size();
         }
         @Override public Object getItem(int i) {
+            if (catRows) return catCards.isEmpty() ? null : catCards.get(Math.min(i, catCards.size() - 1))[0];
             if (catGrid) return catCards.isEmpty() ? null : catCards.get(Math.min(i * 3, catCards.size() - 1))[0];
             if (posterMode()) return shown.get(Math.min(i * 3, Math.max(0, shown.size() - 1)));
             return shown.get(i);
@@ -1293,6 +1348,7 @@ public class ChannelsActivity extends Activity {
 
         @Override
         public View getView(int pos, View convert, ViewGroup parent) {
+            if (catRows) return catListRow(pos, convert, parent);
             if (catGrid) return catRow(pos, convert, parent);
             if (posterMode()) return posterRow(pos, convert, parent);
             View v = convert != null ? convert

@@ -94,6 +94,11 @@
     <string name="home_live_sub">كل القنوات بأقسامها</string>
     <string name="home_fav">المفضلة</string>
     <string name="home_fav_sub">القنوات اللي حفظتها</string>
+    <string name="decoder_hw">عتاد</string>
+    <string name="decoder_sw">برنامج</string>
+    <string name="subs_off">بدون ترجمة</string>
+    <string name="ep_badge">الحلقة %1$s</string>
+    <string name="items_count">%1$s عنصر</string>
     <string name="open_failed">مش قادر أفتح العنصر ده</string>
     <string name="detail_failed">حصلت مشكلة وأنا بعرض الصفحة دي</string>
     <string name="sections">الأقسام</string>

@@ -6,6 +6,19 @@
 
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
+## [0.5.6] - 2026-12-24 (test build)
+- The films and series screens open on the categories as rows under each other, the same shape as the channel rows: the category name on the right, the number of titles on the left, and an arrow to go in. Picking a category shows its 3-column grid, and back returns to the categories.
+- Films and series cards follow the reference: a small dark badge on the poster's corner with the episode count, the name in bold under the poster, and a thin grey line under it with the category and the duration.
+- The transport row is one size: lock, previous episode, back 10, play, forward 10, next episode and rotate share the same diameter and spacing, centred, with play the only larger, teal button. Nothing is cut at the edge.
+- The progress bar and the times sit above the buttons, and the landscape/portrait button is down with them.
+- All the player options moved into one three-dot menu in the top bar: audio, subtitles, quality, aspect, speed, zoom, sync, decoder, stream mode, mute, timer, restart, capture and favourite. The chip row under the video is gone, in landscape and in portrait alike.
+
+- Player timing follows the Arabic layout: the current time sits on the right and the bar fills from right to left.
+- The centre buttons fit the screen: lock, back 10, play, forward 10 and rotate are centred with nothing cut at the edge.
+- The tool chips start from the first chip, and the stray English labels are gone: the quality chip no longer reads «Disable», and the decoder chip says عتاد / برنامج instead of HW / SW.
+- The episode code (S01E130) is out of the Arabic title: the title stays clean and the code sits in its own small badge.
+- The player still opens in landscape; the rotate and fullscreen buttons toggle it and keep playback running.
+
 ## [0.5.5] - 2026-12-24 (test build)
 
 - Opening a film or a series no longer swaps it for another title: the TMDB lookup is only used when its name matches the item that was tapped, so a lookalike can no longer replace the poster, the title or the story.

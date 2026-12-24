@@ -51,6 +51,22 @@
             android:textSize="10sp"
             android:visibility="gone" />
 
+        <TextView
+            android:id="@+id/ep_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|start"
+            android:layout_margin="6dp"
+            android:background="@drawable/bg_badge_dark"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:textColor="#F2F5F8"
+            android:textSize="9sp"
+            android:maxLines="1"
+            android:visibility="gone" />
+
         <ImageButton
             android:id="@+id/poster_heart"
             android:layout_width="1dp"

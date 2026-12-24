@@ -131,6 +131,12 @@ public class PlayerActivity extends Activity {
         buffering = findViewById(R.id.buffering);
         seekRow = findViewById(R.id.seek_row);
         centreRow = findViewById(R.id.centre_row);
+        // سطر الأدوات كله اتلم في قايمة ٣ نقط فوق
+        View toolRow = findViewById(R.id.tool_row);
+        if (toolRow != null && toolRow.getParent() instanceof View) {
+            ((View) toolRow.getParent()).setVisibility(View.GONE);
+        }
+        findViewById(R.id.btn_more).setOnClickListener(v -> showTools(v));
         levelBox = findViewById(R.id.level_box);
         levelText = findViewById(R.id.level_text);
         levelBar = findViewById(R.id.level_bar);
@@ -167,7 +173,7 @@ public class PlayerActivity extends Activity {
             });
         }
 
-        title.setText(name);
+        setPlayerTitle(name);
         container.setMode(store.aspect());
         updateAspectLabel();
         updateFavLabel();
@@ -275,11 +281,11 @@ public class PlayerActivity extends Activity {
             prev.setImageResource(R.drawable.ic_ep_prev);
             prev.setColorFilter(getColor(R.color.text));
             prev.setBackgroundResource(R.drawable.bg_circle_dark);
-            prev.setPadding(dp(13), dp(13), dp(13), dp(13));
+            prev.setPadding(dp(8), dp(8), dp(8), dp(8));
             prev.setContentDescription(getString(R.string.prev_episode));
             prev.setOnClickListener(v -> playEpisode(epIndex - 1));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(46), dp(46));
-            lp.setMarginStart(dp(14));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(34), dp(34));
+            lp.setMarginStart(dp(8));
             centreRow.addView(prev, 1, lp);
         }
         if (epIndex >= 0 && epIndex + 1 < epQueue.size()) {
@@ -287,11 +293,11 @@ public class PlayerActivity extends Activity {
             next.setImageResource(R.drawable.ic_ep_next);
             next.setColorFilter(getColor(R.color.accent));
             next.setBackgroundResource(R.drawable.bg_circle_dark);
-            next.setPadding(dp(13), dp(13), dp(13), dp(13));
+            next.setPadding(dp(8), dp(8), dp(8), dp(8));
             next.setContentDescription(getString(R.string.next_episode));
             next.setOnClickListener(v -> playEpisode(epIndex + 1));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(46), dp(46));
-            lp.setMarginStart(dp(14));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(34), dp(34));
+            lp.setMarginStart(dp(8));
             centreRow.addView(next, lp);
         }
     }
@@ -309,7 +315,7 @@ public class PlayerActivity extends Activity {
         if (ep[3] != null && !ep[3].isEmpty()) streamId = ep[3];
         counted = false;
         nextCardDismissed = false;
-        if (title != null) title.setText(name);
+        if (title != null) setPlayerTitle(name);
         hideNextCard();
         if (engine != null) { try { engine.stop(); } catch (Exception ignored) { } }
         start(url);
@@ -952,14 +958,14 @@ public class PlayerActivity extends Activity {
     }
 
     private void updateDecoderLabel() {
-        if (btnDecoder != null) btnDecoder.setText(hwDecoder ? "HW" : "SW");
+        if (btnDecoder != null) btnDecoder.setText(hwDecoder ? R.string.decoder_hw : R.string.decoder_sw);
     }
 
     private void updateTrackLabels() {
         if (engine == null) return;
         if (btnQuality != null) {
             Engine.Track[] v = engine.videoTracks();
-            btnQuality.setText(v.length > 0 ? v[0].label : getString(R.string.quality));
+            btnQuality.setText(v.length > 0 ? trackLabel(v[0].label, getString(R.string.quality)) : getString(R.string.quality));
         }
         if (btnSub != null) {
             Engine.Track[] s = engine.subtitleTracks();
@@ -1151,6 +1157,57 @@ public class PlayerActivity extends Activity {
         updateFavLabel();
         Ui.toast(this, getString(added ? R.string.fav_add : R.string.fav_remove));
         showControls(true);
+    }
+
+    /** «احتمال الحب S01E130» → العنوان لوحده والكود في شارة منفصلة. */
+    private void setPlayerTitle(String raw) {
+        String text = raw == null ? "" : raw;
+        String code = null;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("^(.*?)\\s*[\\s·-]*\\bS(\\d{1,3})\\s*E(\\d{1,4})\\b\\s*$")
+                .matcher(text);
+        if (m.matches() && m.group(1).trim().length() > 0) {
+            text = m.group(1).trim();
+            code = "S" + m.group(2) + "E" + m.group(3);
+        }
+        title.setText(text);
+        TextView badge = findViewById(R.id.ep_badge);
+        if (badge != null) {
+            badge.setVisibility(code == null ? View.GONE : View.VISIBLE);
+            if (code != null) badge.setText(code);
+        }
+    }
+
+    /** أسماء المسارات جاية من المحرك إنجليزي (Disable/None): بتتعرض عربي أو تتشال. */
+    private String trackLabel(String label, String fallback) {
+        if (label == null) return fallback;
+        String t = label.trim();
+        if (t.isEmpty()) return fallback;
+        String low = t.toLowerCase(java.util.Locale.ROOT);
+        if (low.equals("disable") || low.equals("disabled") || low.equals("none")
+                || low.equals("off") || low.equals("no subtitles")) return fallback;
+        return t;
+    }
+
+    /** كل خيارات المشغل في قايمة واحدة، في اللاندسكيب والبورتريه. */
+    private void showTools(View anchor) {
+        final int[] chips = {R.id.btn_audio, R.id.btn_sub, R.id.btn_quality, R.id.btn_aspect,
+                R.id.btn_speed, R.id.btn_zoom, R.id.btn_sync, R.id.btn_decoder, R.id.btn_mode,
+                R.id.btn_mute, R.id.btn_timer, R.id.btn_restart, R.id.btn_capture, R.id.btn_fav};
+        final int[] labels = {R.string.audio_track, R.string.subtitles, R.string.quality, R.string.aspect,
+                R.string.speed, R.string.pl_zoom, R.string.pl_sync, R.string.pl_decoder, R.string.stream_mode,
+                R.string.pl_mute, R.string.pl_timer, R.string.pl_restart, R.string.pl_capture, R.string.fav_add};
+        android.widget.PopupMenu pm = new android.widget.PopupMenu(this, anchor);
+        for (int i = 0; i < chips.length; i++) pm.getMenu().add(0, i, i, labels[i]);
+        pm.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener() {
+            @Override public boolean onMenuItemClick(android.view.MenuItem item) {
+                int i = item.getItemId();
+                View chip = findViewById(chips[i]);
+                if (chip != null) chip.performClick();
+                return true;
+            }
+        });
+        pm.show();
     }
 
     private boolean isLandscape() {
