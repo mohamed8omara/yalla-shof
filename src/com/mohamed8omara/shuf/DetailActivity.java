@@ -34,6 +34,8 @@ public class DetailActivity extends Activity {
     private final Map<String, List<Channel>> panelSeasons = new TreeMap<>();
     private String panelError;
     private final java.util.LinkedHashSet<Channel> selectedEpisodes = new java.util.LinkedHashSet<>();
+    /** صور الحلقات اللي اتعرضت خلاص، عشان مفيش صورة واحدة تتكرر على كل صف. */
+    private final java.util.HashSet<String> seenEpisodeThumbs = new java.util.HashSet<>();
     private final java.util.Map<Channel, View> episodeRows = new java.util.LinkedHashMap<>();
     private LinearLayout episodeActions;
     private TextView episodeCount;
@@ -159,7 +161,7 @@ public class DetailActivity extends Activity {
             if (backdropView != null) backdropView.setVisibility(View.GONE);
             if (heroBox != null) {
                 android.view.ViewGroup.LayoutParams hp = heroBox.getLayoutParams();
-                hp.height = dp(84);
+                hp.height = dp(56);
                 heroBox.setLayoutParams(hp);
                 heroBox.setBackgroundResource(R.color.bg);
             }
@@ -318,7 +320,7 @@ public class DetailActivity extends Activity {
         for (int i = 0; i < item.seasons.size(); i++) {
             final String[] s = item.seasons.get(i);
             TextView chip = new TextView(this);
-            chip.setText(getString(R.string.season) + " " + s[0]);
+            chip.setText(getString(R.string.season) + " " + Ui.arabic(s[0]));
             chip.setTextSize(12);
             chip.setGravity(Gravity.CENTER);
             chip.setPadding(dp(14), dp(8), dp(14), dp(8));
@@ -339,6 +341,7 @@ public class DetailActivity extends Activity {
 
     private void openSeason(final String number) {
         if (item == null) return;
+        seenEpisodeThumbs.clear();
         episodes.removeAllViews();
         TextView loading = new TextView(this);
         loading.setText(R.string.detail_loading);
@@ -380,23 +383,45 @@ public class DetailActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         row.setLayoutParams(lp);
 
-        ImageView thumb = new ImageView(this);
-        thumb.setBackgroundResource(R.drawable.bg_card_round);
-        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        if (e.length > 3 && e[3] != null && !e[3].isEmpty()) ImageLoader.get().load(e[3], thumb, R.drawable.bg_card_round);
+        // الصورة بتتكرر من المصدر على كل الحلقات: لو اتشافت قبل كده بنعرض رقم الحلقة بدالها
+        String thumbUrl = e.length > 3 && e[3] != null ? e[3] : "";
+        View left;
+        if (!thumbUrl.isEmpty() && seenEpisodeThumbs.add(thumbUrl)) {
+            ImageView thumb = new ImageView(this);
+            thumb.setBackgroundResource(R.drawable.bg_card_round);
+            thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            ImageLoader.get().load(thumbUrl, thumb, R.drawable.bg_card_round);
+            left = thumb;
+        } else {
+            TextView numBox = new TextView(this);
+            numBox.setBackgroundResource(R.drawable.bg_card_round);
+            numBox.setGravity(Gravity.CENTER);
+            numBox.setTextColor(getColor(R.color.text_dim));
+            numBox.setTextSize(13);
+            numBox.setText(Ui.arabic(e[0] == null ? "" : e[0].trim()));
+            left = numBox;
+        }
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(96), dp(56));
         tp.setMarginEnd(dp(12));
-        row.addView(thumb, tp);
+        row.addView(left, tp);
 
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
         words.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         row.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        String number = Ui.arabic(e[0] == null ? "" : e[0].trim());
+        String code = e[0] == null ? "" : e[0].trim();
+        String number = Ui.arabic(code);
         TextView nm = new TextView(this);
-        String raw = e[1] == null || e[1].isEmpty() ? (getString(R.string.episodes) + " " + number) : e[1];
-        nm.setText(Ui.arabic(raw));
+        String title = e[1] == null ? "" : e[1].trim();
+        String bare = code.replaceAll("\\D", "");
+        // المصدر بيرجّع اسم المسلسل نفسه أو الكود مرتين: بنستبدلهم بـ«الحلقة n»
+        if (title.isEmpty() || title.equalsIgnoreCase(name == null ? "" : name.trim())
+                || title.equalsIgnoreCase(code)
+                || title.toUpperCase(java.util.Locale.ROOT).startsWith(code.toUpperCase(java.util.Locale.ROOT))) {
+            title = getString(R.string.episodes) + " " + (bare.isEmpty() ? number : Ui.arabic(bare));
+        }
+        nm.setText(Ui.arabic(title));
         nm.setTextColor(getResources().getColor(R.color.cream));
         nm.setTextSize(14);
         nm.setTypeface(Ui.plex(this, 500));
@@ -491,7 +516,8 @@ public class DetailActivity extends Activity {
         seasons.removeAllViews();
         for (final String key : panelSeasons.keySet()) {
             TextView chip = new TextView(this);
-            chip.setText(getString(R.string.season) + " " + key + "  ·  " + panelSeasons.get(key).size());
+            chip.setText(getString(R.string.season) + " " + Ui.arabic(key) + "  ·  "
+                    + Ui.arabic(String.valueOf(panelSeasons.get(key).size())));
             chip.setTag(key);
             chip.setTextSize(12);
             chip.setGravity(Gravity.CENTER);
@@ -512,6 +538,7 @@ public class DetailActivity extends Activity {
     }
 
     private void openPanelSeason(String key) {
+        seenEpisodeThumbs.clear();
         selectedEpisodes.clear();
         for (int idx = 0; idx < seasons.getChildCount(); idx++) {
             View chip = seasons.getChildAt(idx);
@@ -638,11 +665,13 @@ public class DetailActivity extends Activity {
     /** «تحميل كل حلقات الموسم» — asks first, then queues what is not already there. */
     private View bulkRow(final String season, final List<Channel> list) {
         final TextView b = new TextView(this);
-        b.setText(getString(R.string.dl_all_episodes, list.size()));
+        b.setText(getString(R.string.dl_all_episodes, Ui.arabic(String.valueOf(list.size()))));
         b.setTextColor(getColor(R.color.text));
         b.setBackgroundResource(R.drawable.sel_chip);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(12), dp(10), dp(12), dp(10));
+        b.setTextSize(13);
+        b.setPadding(dp(16), 0, dp(16), 0);
+        b.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(UiDimensions.CHIP)));
         b.setFocusable(true);
         b.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {

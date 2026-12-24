@@ -6,6 +6,14 @@
 
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
+## [0.6.4] - 2026-12-24 (test build)
+
+- The series page starts with a slim top bar instead of a dark empty box; the poster, the title, the type and the data sit right under it, fully visible.
+- Episode rows show the code once, not twice.
+- When the panel sends the series name as the episode name, the row says «الحلقة ١» instead.
+- A poster that repeats on every episode is not shown again: the row shows the episode number in a rounded box instead.
+- Season chips, the download-all button and the episode data use Arabic-Indic digits and the shared sizes.
+
 ## [0.6.3] - 2026-12-24 (test build)
 
 - The film and series page no longer opens with an empty black hero: when TMDB is off there is no backdrop, so the hero shrinks to a thin bar and the page starts with the poster and the title.
