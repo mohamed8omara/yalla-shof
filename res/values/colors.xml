@@ -1,30 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- «دار السينما»: ألوان اللوحة المعتمدة -->
-    <color name="bg">#0C0A09</color>              <!-- الحبر: أرضية كل الشاشات -->
-    <color name="surface">#17130F</color>          <!-- السطح: الكروت والصفوف -->
-    <color name="surface_alt">#221C16</color>      <!-- السطح المرتفع -->
-    <color name="stroke">#3A2F25</color>           <!-- الخط -->
-    <color name="text">#F6EDDF</color>             <!-- الكريم: النص الأساسي -->
-    <color name="text_dim">#BCAB98</color>         <!-- الثانوي -->
-    <color name="text_faint">#9C8D7B</color>       <!-- الباهت -->
-    <color name="accent">#E9B44C</color>           <!-- الذهبي: لون العلامة -->
-    <color name="accent_ink">#14100A</color>       <!-- نص فوق الذهبي -->
+    <!-- لوحة qwen: أرضية كحلي/سليت بدل الأسود، تركواز #40C4B4 هو لون العلامة -->
+    <color name="bg">#0E1620</color>              <!-- الأرضية: كحلي غامق -->
+    <color name="surface">#16202C</color>          <!-- السطح: الكروت والصفوف -->
+    <color name="surface_alt">#1D2A38</color>      <!-- السطح المرتفع -->
+    <color name="stroke">#263545</color>           <!-- الخط -->
+    <color name="text">#F2F5F8</color>             <!-- النص الأساسي -->
+    <color name="text_dim">#9FB0C0</color>         <!-- الثانوي -->
+    <color name="text_faint">#6F8296</color>       <!-- الباهت -->
+    <color name="accent">#40C4B4</color>           <!-- التركواز: لون العلامة الرسمي -->
+    <color name="accent_ink">#061A24</color>       <!-- نص فوق التركواز -->
     <color name="live">#C0392B</color>             <!-- الأحمر: شارة «مباشر» فقط -->
     <color name="success">#2E6B62</color>
-    <color name="scrim">#CC000000</color>
+    <color name="scrim">#CC060A10</color>
     <color name="ic_launcher_background">#000000</color>
 
-    <!-- أسماء مساعدة تستخدمها الشاشات الجديدة -->
-    <color name="ink">#0C0A09</color>
-    <color name="elevated">#221C16</color>
-    <color name="line">#3A2F25</color>
-    <color name="cream">#F6EDDF</color>
-    <color name="secondary">#BCAB98</color>
-    <color name="faint">#9C8D7B</color>
-    <color name="gold">#E9B44C</color>
+    <!-- أسماء مساعدة تستخدمها الشاشات -->
+    <color name="ink">#0E1620</color>
+    <color name="elevated">#1D2A38</color>
+    <color name="line">#263545</color>
+    <color name="cream">#F2F5F8</color>
+    <color name="secondary">#9FB0C0</color>
+    <color name="faint">#6F8296</color>
+    <color name="accent_soft">#3340C4B4</color>
+    <color name="accent_glow">#6640C4B4</color>
+    <color name="gold">#E9B44C</color>            <!-- الذهبي: لون مساند -->
     <color name="gold_soft">#33E9B44C</color>
     <color name="gold_glow">#66E9B44C</color>
     <color name="amber">#B96A32</color>
-    <color name="teal">#2E6B62</color>
+    <color name="teal">#40C4B4</color>
 </resources>

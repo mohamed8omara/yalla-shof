@@ -1011,7 +1011,21 @@ public class ChannelsActivity extends Activity {
         View card = row.findViewById(R.id.card);
         TextView title = row.findViewById(R.id.name);
         ImageView cover = row.findViewById(R.id.logo);
+        TextView letter = row.findViewById(R.id.letter);
+        if (letter != null) {
+            if (Avatar.missing(c.logo)) {
+                letter.setVisibility(View.VISIBLE);
+                letter.setText(Avatar.letter(c.name));
+                letter.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Avatar.color(c.name)));
+                cover.setVisibility(View.GONE);
+            } else {
+                letter.setVisibility(View.GONE);
+                cover.setVisibility(View.VISIBLE);
+            }
+        }
         android.widget.ImageButton heart = row.findViewById(R.id.poster_heart);
+        // في تبويب المفضلة كل حاجة متفضّلة أصلاً، فالقلب مكرر مع مربع التحديد.
+        heart.setVisibility(tab == 2 ? View.GONE : View.VISIBLE);
         boolean favorite = store.isFavorite(source.id, c.key());
         heart.setImageResource(favorite ? R.drawable.ic_heart : R.drawable.ic_heart_outline);
         heart.setContentDescription(getString(favorite ? R.string.fav_remove : R.string.fav_add));
@@ -1151,7 +1165,17 @@ public class ChannelsActivity extends Activity {
             } else {
                 num.setVisibility(View.GONE);
             }
-            ImageLoader.get().load(c.logo, logo, R.drawable.ic_tv);
+            TextView letter = v.findViewById(R.id.letter);
+            if (Avatar.missing(c.logo)) {
+                logo.setVisibility(View.GONE);
+                letter.setVisibility(View.VISIBLE);
+                letter.setText(Avatar.letter(c.name));
+                letter.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Avatar.color(c.name)));
+            } else {
+                logo.setVisibility(View.VISIBLE);
+                letter.setVisibility(View.GONE);
+                ImageLoader.get().load(c.logo, logo, R.drawable.ic_tv);
+            }
             final View rowCard = card;
             card.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View x) {

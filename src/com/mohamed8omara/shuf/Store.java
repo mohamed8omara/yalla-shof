@@ -202,7 +202,7 @@ public class Store {
 
     public void setShowNumbers(boolean v) { prefs.edit().putBoolean(K_NUMBERS, v).apply(); }
 
-    public int aspect() { return prefs.getInt(K_ASPECT, 0); }
+    public int aspect() { return prefs.getInt(K_ASPECT, 1); }   // 1 = FILL: الفيديو يملأ الشاشة
 
     public void setAspect(int v) { prefs.edit().putInt(K_ASPECT, v).apply(); }
 

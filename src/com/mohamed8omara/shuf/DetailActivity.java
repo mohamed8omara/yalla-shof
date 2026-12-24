@@ -261,31 +261,61 @@ public class DetailActivity extends Activity {
         }).start();
     }
 
+    /** صف الحلقة زي اللوحة: نص (عنوان + سطر بيانات) على اليمين، صورة مصغّرة على الشمال، وأيقونة تحميل. */
     private View episodeRow(String[] e) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(10), dp(10), dp(10), dp(10));
-        row.setBackgroundResource(R.drawable.bg_card);
+        row.setPadding(dp(4), dp(10), dp(4), dp(10));
+        row.setBackgroundResource(R.drawable.sel_episode_row);
+        row.setFocusable(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(6);
         row.setLayoutParams(lp);
 
-        TextView num = new TextView(this);
-        num.setText(e[0]);
-        num.setTextColor(getResources().getColor(R.color.accent));
-        num.setTextSize(13);
-        num.setMinWidth(dp(28));
-        row.addView(num);
+        ImageView thumb = new ImageView(this);
+        thumb.setBackgroundResource(R.drawable.bg_card_round);
+        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        if (e.length > 3 && e[3] != null && !e[3].isEmpty()) ImageLoader.get().load(e[3], thumb, R.drawable.bg_card_round);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(96), dp(56));
+        tp.setMarginEnd(dp(12));
+        row.addView(thumb, tp);
 
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        row.addView(words, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        String number = Ui.arabic(e[0] == null ? "" : e[0].trim());
         TextView nm = new TextView(this);
-        nm.setText(e[1] == null || e[1].isEmpty() ? (getString(R.string.episodes) + " " + e[0]) : e[1]);
-        nm.setTextColor(getResources().getColor(R.color.text));
-        nm.setTextSize(13);
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        nm.setLayoutParams(nlp);
-        row.addView(nm);
+        String raw = e[1] == null || e[1].isEmpty() ? (getString(R.string.episodes) + " " + number) : e[1];
+        nm.setText(Ui.arabic(raw));
+        nm.setTextColor(getResources().getColor(R.color.cream));
+        nm.setTextSize(14);
+        nm.setTypeface(Ui.plex(this, 500));
+        nm.setGravity(Gravity.START);
+        nm.setMaxLines(1);
+        nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        words.addView(nm);
+
+        TextView meta = new TextView(this);
+        meta.setText(e[2] == null || e[2].isEmpty() ? "" : Ui.arabic(e[2]));
+        meta.setTextColor(getResources().getColor(R.color.faint));
+        meta.setTextSize(11);
+        meta.setGravity(Gravity.START);
+        meta.setMaxLines(1);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
+        mp.topMargin = dp(4);
+        words.addView(meta, mp);
+
+        ImageView dl = new ImageView(this);
+        dl.setImageResource(R.drawable.ic_download);
+        dl.setColorFilter(getResources().getColor(R.color.faint));
+        dl.setPadding(dp(6), dp(6), dp(6), dp(6));
+        LinearLayout.LayoutParams dp2 = new LinearLayout.LayoutParams(dp(34), dp(34));
+        dp2.setMarginStart(dp(8));
+        dl.setContentDescription(getString(R.string.download));
+        row.addView(dl, dp2);
         return row;
     }
 

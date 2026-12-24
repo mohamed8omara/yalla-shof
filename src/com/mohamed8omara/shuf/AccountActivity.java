@@ -152,6 +152,15 @@ public class AccountActivity extends Activity {
         folder.setPadding(0, dp(2), 0, 0);
         about.addView(folder);
 
+        TextView toSettings = new TextView(this);
+        toSettings.setText(R.string.settings);
+        toSettings.setTextColor(getResources().getColor(R.color.accent));
+        toSettings.setTextSize(14);
+        toSettings.setTypeface(Ui.plex(this, 500));
+        toSettings.setPadding(0, dp(12), 0, 0);
+        toSettings.setOnClickListener(v -> startActivity(new Intent(AccountActivity.this, SettingsActivity.class)));
+        about.addView(toSettings);
+
         TextView notice2 = new TextView(this);
         notice2.setText(R.string.account_license);
         notice2.setTextColor(getResources().getColor(R.color.text_dim));

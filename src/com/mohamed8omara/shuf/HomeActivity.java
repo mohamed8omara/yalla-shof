@@ -82,43 +82,10 @@ public class HomeActivity extends Activity {
         heroBox.setOrientation(LinearLayout.VERTICAL);
         inner.addView(heroBox, margin(-1, -2, 6));
 
-        // four coloured shortcuts, two by two
-        LinearLayout first = new LinearLayout(this);
-        first.setOrientation(LinearLayout.HORIZONTAL);
-        inner.addView(first, margin(-1, dp(74), 12));
-        LinearLayout second = new LinearLayout(this);
-        second.setOrientation(LinearLayout.HORIZONTAL);
-        inner.addView(second, margin(-1, dp(74), 8));
-
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -1, 1f);
-        first.addView(section(R.string.home_movies, R.drawable.ic_movie_home, R.drawable.bg_sec_red,
-                v -> open(1, false)), half);
-        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, -1, 1f);
-        half2.setMarginStart(dp(8));
-        first.addView(section(R.string.home_series, R.drawable.ic_series_home, R.drawable.bg_sec_purple,
-                v -> open(3, false)), half2);
-        LinearLayout.LayoutParams half3 = new LinearLayout.LayoutParams(0, -1, 1f);
-        second.addView(section(R.string.home_live_008, R.drawable.ic_tv, R.drawable.bg_sec_orange,
-                v -> open(0, false)), half3);
-        LinearLayout.LayoutParams half4 = new LinearLayout.LayoutParams(0, -1, 1f);
-        half4.setMarginStart(dp(8));
-        second.addView(section(R.string.tv_channels, R.drawable.ic_tv, R.drawable.bg_sec_green,
-                v -> open(0, false)), half4);
-
-        // rail on the right, rows on its left
-        LinearLayout body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.HORIZONTAL);
-        inner.addView(body, margin(-1, -2, 14));
-
-        rail = new LinearLayout(this);
-        rail.setOrientation(LinearLayout.VERTICAL);
-        body.addView(rail, new LinearLayout.LayoutParams(dp(94), -2));
-
+        // الأقسام في تبويب الأفلام/المسلسلات، فالرئيسية صفوف بس من غير قايمة جانبية
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams rowsParams = new LinearLayout.LayoutParams(0, -2, 1f);
-        rowsParams.setMarginStart(dp(10));
-        body.addView(rows, rowsParams);
+        inner.addView(rows, margin(-1, -2, 14));
 
         nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
@@ -127,47 +94,104 @@ public class HomeActivity extends Activity {
         return root;
     }
 
-    /** Fixed header: search and refresh on the right, the wordmark in the middle, settings left. */
+    /** الهيدر: اسم «يلا نشوف» يمين، وأربع أيقونات دايرية شمال (المفضلة، التحميل، البحث، التحديث). */
     private View header() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(14), dp(8), dp(14), dp(6));
 
-        bar.addView(iconButton(R.drawable.ic_search, R.string.search, v -> {
-            Intent i = new Intent(this, SearchActivity.class);
-            i.putExtra("source", source.id);
-            startActivity(i);
-        }), new LinearLayout.LayoutParams(dp(40), dp(40)));
-        LinearLayout.LayoutParams refreshParams = new LinearLayout.LayoutParams(dp(40), dp(40));
-        refreshParams.setMarginStart(dp(8));
-        bar.addView(iconButton(R.drawable.ic_refresh_cw, R.string.home_reload_008, v -> {
-            playlist = null;
-            rebuild();
-            loadInBackground();
-        }), refreshParams);
-
         LinearLayout mark = new LinearLayout(this);
         mark.setOrientation(LinearLayout.HORIZONTAL);
-        mark.setGravity(Gravity.CENTER);
-        bar.addView(mark, new LinearLayout.LayoutParams(0, -2, 1f));
+        mark.setGravity(Gravity.CENTER_VERTICAL);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.logo_mark);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         mark.addView(logo, new LinearLayout.LayoutParams(dp(26), dp(26)));
-        TextView word = text(R.string.app_name, 19, R.color.text);
+        TextView word = text(R.string.app_name, 20, R.color.text);
         word.setTypeface(Ui.display(this));
+        word.setOnClickListener(v -> startActivity(new Intent(this, AccountActivity.class)));
         LinearLayout.LayoutParams wordParams = new LinearLayout.LayoutParams(-2, -2);
-        wordParams.setMarginStart(dp(6));
+        wordParams.setMarginStart(dp(7));
         mark.addView(word, wordParams);
+        bar.addView(mark);
 
-        bar.addView(iconButton(R.drawable.ic_user, R.string.account,
-                v -> startActivity(new Intent(this, AccountActivity.class))),
-                new LinearLayout.LayoutParams(dp(40), dp(40)));
-        bar.addView(iconButton(R.drawable.ic_settings, R.string.settings,
-                v -> startActivity(new Intent(this, SettingsActivity.class))),
-                new LinearLayout.LayoutParams(dp(38), dp(38)));
+        bar.addView(new LinearLayout(this), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        bar.addView(iconButton(R.drawable.ic_heart_outline, R.string.home_fav, v -> openFavorites()), roundParams(0));
+        bar.addView(iconButton(R.drawable.ic_download, R.string.downloads,
+                v -> startActivity(new Intent(this, DownloadsActivity.class))), roundParams(8));
+        bar.addView(iconButton(R.drawable.ic_search, R.string.search, v -> {
+            Intent i = new Intent(this, SearchActivity.class);
+            i.putExtra("source", source.id);
+            startActivity(i);
+        }), roundParams(8));
+        bar.addView(iconButton(R.drawable.ic_refresh_cw, R.string.home_reload_008, v -> {
+            playlist = null;
+            rebuild();
+            loadInBackground();
+        }), roundParams(8));
         return bar;
+    }
+
+    private LinearLayout.LayoutParams roundParams(int gap) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(40), dp(40));
+        if (gap > 0) p.setMarginStart(dp(gap));
+        return p;
+    }
+
+    /** ثلاث كروت أقسام (مباشر / أفلام / مسلسلات) بدل السلايدر: صورة القسم والاسم فوقها. */
+    private void buildSections(List<Channel> films, List<Channel> series, List<Channel> live) {
+        if (heroBox == null) return;
+        heroBox.removeAllViews();
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        int[] tabs = {0, 1, 3};
+        int[] labels = {R.string.home_live_008, R.string.home_movies, R.string.home_series};
+        List<List<Channel>> art = new ArrayList<>();
+        art.add(live); art.add(films); art.add(series);
+
+        for (int i = 0; i < 3; i++) {
+            final int tab = tabs[i];
+            android.widget.FrameLayout card = new android.widget.FrameLayout(this);
+            card.setBackgroundResource(R.drawable.bg_section_card);
+            card.setFocusable(true);
+            card.setOnClickListener(v -> open(tab, false));
+            card.setContentDescription(getString(labels[i]));
+
+            String url = firstArt(art.get(i));
+            if (url != null) {
+                ImageView pic = new ImageView(this);
+                pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                card.addView(pic, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                ImageLoader.get().load(url, pic, R.drawable.bg_poster_placeholder);
+            }
+            View scrim = new View(this);
+            scrim.setBackgroundResource(R.drawable.bg_section_scrim);
+            card.addView(scrim, new android.widget.FrameLayout.LayoutParams(-1, -1));
+
+            TextView name = text(labels[i], 15, R.color.text);
+            name.setTypeface(Ui.display(this));
+            name.setGravity(Gravity.BOTTOM | Gravity.START);
+            android.widget.FrameLayout.LayoutParams np =
+                    new android.widget.FrameLayout.LayoutParams(-2, -2);
+            np.gravity = Gravity.BOTTOM | Gravity.START;
+            np.setMargins(dp(12), dp(10), dp(12), dp(10));
+            card.addView(name, np);
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(96), 1f);
+            if (i > 0) lp.setMarginEnd(dp(10));
+            row.addView(card, lp);
+        }
+        heroBox.addView(row, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private String firstArt(List<Channel> list) {
+        if (list == null) return null;
+        for (Channel c : list) if (c.logo != null && !c.logo.isEmpty()) return c.logo;
+        return null;
     }
 
     /**
@@ -250,7 +274,7 @@ public class HomeActivity extends Activity {
         page.addView(body, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
         if (item != null) {
-            TextView kind = text(item.series ? R.string.home_series : item.vod ? R.string.home_movies : R.string.home_live_008, 11, R.color.gold);
+            TextView kind = text(item.series ? R.string.home_series : item.vod ? R.string.home_movies : R.string.home_live_008, 11, R.color.accent);
             kind.setGravity(Gravity.START);
             kind.setLetterSpacing(0.06f);
             body.addView(kind);
@@ -275,7 +299,16 @@ public class HomeActivity extends Activity {
             watch.setTextColor(getColor(R.color.accent_ink));
             watch.setGravity(Gravity.CENTER);
             watch.setBackgroundResource(R.drawable.bg_gold_pill);
-            watch.setPadding(dp(22), 0, dp(22), 0);
+            watch.setPadding(dp(20), 0, dp(20), 0);
+            android.graphics.drawable.Drawable playIcon = getDrawable(R.drawable.ic_play);
+            if (playIcon != null) {
+                playIcon = playIcon.mutate();
+                playIcon.setTint(getColor(R.color.accent_ink));
+                int sz = dp(18);
+                playIcon.setBounds(0, 0, sz, sz);
+                watch.setCompoundDrawablesRelative(playIcon, null, null, null);
+                watch.setCompoundDrawablePadding(dp(8));
+            }
             watch.setOnClickListener(v -> openItem(item));
             actions.addView(watch, new LinearLayout.LayoutParams(0, dp(46), 1f));
 
@@ -320,7 +353,7 @@ public class HomeActivity extends Activity {
 
         ImageView glyph = new ImageView(this);
         glyph.setImageResource(icon);
-        glyph.setColorFilter(getColor(R.color.gold));
+        glyph.setColorFilter(getColor(R.color.accent));
         card.addView(glyph, new LinearLayout.LayoutParams(dp(26), dp(26)));
 
         LinearLayout labels = new LinearLayout(this);
@@ -354,7 +387,7 @@ public class HomeActivity extends Activity {
     // ------------------------------------------------------------------ data
 
     private void rebuild() {
-        if (rail == null) return;
+        if (rows == null) return;
         Set<String> favs = store.favorites();
         int movies = 0, series = 0, live = 0;
         List<Channel> filmList = new ArrayList<>(), seriesList = new ArrayList<>(), liveList = new ArrayList<>();
@@ -368,26 +401,67 @@ public class HomeActivity extends Activity {
         int favCount = 0;
         if (playlist != null) for (Channel c : playlist.channels) if (favs.contains(source.id + "|" + c.key())) favCount++;
 
-        rail.removeAllViews();
-        railRow(R.string.home_movies, movies, R.drawable.ic_movie_home, v -> open(1, false), true);
-        railRow(R.string.home_series, series, R.drawable.ic_series_home, v -> open(3, false), false);
-        railRow(R.string.home_live_008, live, R.drawable.ic_tv, v -> open(0, false), false);
-        railRow(R.string.tv_channels, live, R.drawable.ic_tv, v -> open(0, false), false);
-        railRow(R.string.home_fav, favCount, R.drawable.ic_star_outline, v -> openFavorites(), false);
-        railRow(R.string.downloads, Downloader.get(this).jobs().size(), R.drawable.ic_download,
-                v -> startActivity(new Intent(this, DownloadsActivity.class)), false);
-        railRow(R.string.settings, -1, R.drawable.ic_settings, v -> startActivity(new Intent(this, SettingsActivity.class)), false);
-        railRow(R.string.about_app, -1, R.drawable.ic_info, v -> about(), false);
-
+        filmList = unique(filmList);
+        seriesList = unique(seriesList);
+        liveList = unique(liveList);
         rows.removeAllViews();
-        addPosterRow("\uD83D\uDD25", R.string.most_watched, mostWatched(filmList, seriesList), -1);
-        addPosterRow("\u25B6", R.string.continue_watching, continueItems(), -1);
-        addPosterRow("\uD83C\uDFAC", R.string.home_movies, filmList, 1);
-        addPosterRow("\uD83D\uDCFA", R.string.home_series, seriesList, 3);
+        addPosterRow("", R.string.continue_watching, continueItems(), -1, true);
+        addPosterRow("", R.string.most_watched, mostWatched(filmList, seriesList), -1, false);
+        addPosterRow("", R.string.home_movies, filmList, 1, false);
+        addPosterRow("", R.string.home_series, seriesList, 3, false);
+        rows.addView(bottomLinks());
 
         buildNav();
-        buildHero(filmList, seriesList);
+        buildSections(filmList, seriesList, liveList);
         setCounts(movies, series, live, favCount);
+    }
+
+    /** مدخل واضح للمصادر والإعدادات في آخر الرئيسية. */
+    private View bottomLinks() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+        bp.topMargin = dp(18);
+        box.setLayoutParams(bp);
+        box.addView(linkCard(R.drawable.ic_rail, R.string.home_sources, R.string.home_sources_sub,
+                v -> startActivity(new Intent(this, SourcesActivity.class)), true));
+        box.addView(linkCard(R.drawable.ic_settings, R.string.settings, R.string.home_settings,
+                v -> startActivity(new Intent(this, SettingsActivity.class)), false));
+        return box;
+    }
+
+    private View linkCard(int icon, int title, int sub, View.OnClickListener click, boolean first) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_home_card);
+        card.setPadding(dp(12), dp(12), dp(12), dp(12));
+        card.setFocusable(true);
+        card.setOnClickListener(click);
+
+        ImageView glyph = new ImageView(this);
+        glyph.setImageResource(icon);
+        glyph.setColorFilter(getColor(R.color.accent));
+        card.addView(glyph, new LinearLayout.LayoutParams(dp(18), dp(18)));
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1f);
+        tp.setMarginStart(dp(10));
+        card.addView(texts, tp);
+        TextView t = text(title, 14, R.color.text);
+        t.setTypeface(Ui.plex(this, 600));
+        texts.addView(t);
+        TextView s2 = text(sub, 11, R.color.text_dim);
+        s2.setMaxLines(1);
+        s2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        texts.addView(s2);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+        if (!first) lp.setMarginStart(dp(10));
+        card.setLayoutParams(lp);
+        return card;
     }
 
     private void setCounts(int movies, int series, int live, int favs) {
@@ -484,6 +558,10 @@ public class HomeActivity extends Activity {
     }
 
     private void addPosterRow(String emoji, int label, List<Channel> items, final int tab) {
+        addPosterRow(emoji, label, items, tab, false);
+    }
+
+    private void addPosterRow(String emoji, int label, List<Channel> items, final int tab, boolean progress) {
         if (items.isEmpty()) return;
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
@@ -502,7 +580,7 @@ public class HomeActivity extends Activity {
         tp.setMarginStart(dp(5));
         head.addView(title, tp);
         if (tab >= 0) {
-            TextView more = text(R.string.more, 12, R.color.gold);
+            TextView more = text(R.string.more, 12, R.color.accent);
             more.setText(getString(R.string.more) + "  \u2039");
             more.setTypeface(Ui.plex(this, 500));
             more.setOnClickListener(v -> open(tab, false));
@@ -523,11 +601,15 @@ public class HomeActivity extends Activity {
         int shown = 0;
         for (Channel c : items) {
             if (shown++ >= 12) break;
-            line.addView(posterCard(c), margin(dp(94), dp(158), 12, true));
+            line.addView(posterCard(c, progress), margin(dp(94), dp(158), 12, true));
         }
     }
 
     private View posterCard(final Channel c) {
+        return posterCard(c, false);
+    }
+
+    private View posterCard(final Channel c, boolean progress) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setFocusable(true);
@@ -541,30 +623,6 @@ public class HomeActivity extends Activity {
         frame.addView(poster, new android.widget.FrameLayout.LayoutParams(-1, -1));
         poster.setBackgroundResource(R.drawable.bg_poster_placeholder);
         if (c.logo != null && !c.logo.isEmpty()) ImageLoader.get().load(c.logo, poster, R.drawable.bg_poster_placeholder);
-
-        ImageView play = new ImageView(this);
-        play.setImageResource(R.drawable.ic_play_triangle);
-        play.setColorFilter(getColor(R.color.accent_ink));
-        play.setBackgroundResource(R.drawable.bg_play_circle);
-        play.setPadding(dp(7), dp(7), dp(7), dp(7));
-        android.widget.FrameLayout.LayoutParams playParams =
-                new android.widget.FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER);
-        play.setOnClickListener(v -> openItem(c));
-        frame.addView(play, playParams);
-
-        ImageView heart = overlay(R.drawable.ic_heart_outline);
-        android.widget.FrameLayout.LayoutParams heartParams =
-                new android.widget.FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP | Gravity.START);
-        heartParams.setMargins(dp(8), dp(8), 0, 0);
-        frame.addView(heart, heartParams);
-        heart.setOnClickListener(v -> { store.toggleFavorite(source.id, c.key()); rebuild(); });
-
-        ImageView download = overlay(R.drawable.ic_download);
-        android.widget.FrameLayout.LayoutParams dlParams =
-                new android.widget.FrameLayout.LayoutParams(dp(36), dp(36), Gravity.TOP | Gravity.END);
-        dlParams.setMargins(0, dp(8), dp(8), 0);
-        frame.addView(download, dlParams);
-        download.setOnClickListener(v -> DownloadSelection.enqueue(this, java.util.Collections.singletonList(c)));
 
         TextView name = text(0, 12, R.color.cream);
         name.setText(c.name);
@@ -601,8 +659,6 @@ public class HomeActivity extends Activity {
         navItem(NAV_LIVE, R.string.home_live_008, R.drawable.ic_tv, v -> open(0, false));
         navItem(NAV_MOVIES, R.string.home_movies, R.drawable.ic_film, v -> open(1, false));
         navItem(NAV_SERIES, R.string.home_series, R.drawable.ic_clapperboard, v -> open(3, false));
-        navItem(NAV_SETTINGS, R.string.settings, R.drawable.ic_settings,
-                v -> startActivity(new Intent(this, SettingsActivity.class)));
     }
 
     /** A round outline button on the hero: cream glyph on the ink surface. */
@@ -626,9 +682,9 @@ public class HomeActivity extends Activity {
         boolean on = which == NAV;
         ImageView glyph = new ImageView(this);
         glyph.setImageResource(icon);
-        glyph.setColorFilter(getColor(on ? R.color.gold : R.color.faint));
+        glyph.setColorFilter(getColor(on ? R.color.accent : R.color.faint));
         item.addView(glyph, new LinearLayout.LayoutParams(dp(21), dp(21)));
-        TextView name = text(label, 10, on ? R.color.gold : R.color.faint);
+        TextView name = text(label, 10, on ? R.color.accent : R.color.faint);
         name.setTypeface(Ui.plex(this, on ? 600 : 500));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
         p.topMargin = dp(3);
@@ -784,4 +840,19 @@ public class HomeActivity extends Activity {
     }
 
     private int dp(int v) { return Ui.dp(this, v); }
+
+    /** نفس العنوان ممكن ييجي مرتين من السيرفر (فيلم ومسلسل بنفس الاسم) — بيظهر مرة واحدة. */
+    private static List<Channel> unique(List<Channel> in) {
+        List<Channel> out = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Channel c : in) {
+            String k = (c.name == null ? "" : c.name.trim()) + "|" + c.key();
+            String n = c.name == null ? "" : c.name.trim();
+            if (seen.contains(k) || seen.contains("n:" + n)) continue;
+            seen.add(k);
+            seen.add("n:" + n);
+            out.add(c);
+        }
+        return out;
+    }
 }

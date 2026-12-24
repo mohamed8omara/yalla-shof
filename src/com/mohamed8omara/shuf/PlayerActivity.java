@@ -100,6 +100,8 @@ public class PlayerActivity extends Activity {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(R.layout.activity_player);
+        // المشغل يفتح لاندسكيب على طول؛ زرار التدوير يرجّعه بورتريه لو المستخدم عايز.
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         store = Store.get(this);
         url = getIntent().getStringExtra("url");
         name = getIntent().getStringExtra("name");

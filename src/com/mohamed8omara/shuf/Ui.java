@@ -61,7 +61,7 @@ public final class Ui {
         android.widget.LinearLayout box = new android.widget.LinearLayout(c);
         box.setOrientation(android.widget.LinearLayout.VERTICAL);
         android.view.View line = new android.view.View(c);
-        line.setBackgroundColor(c.getResources().getColor(R.color.gold));
+        line.setBackgroundColor(c.getResources().getColor(R.color.accent));
         box.addView(line, new android.widget.LinearLayout.LayoutParams(
                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(c, 1))));
         android.widget.TextView text = new android.widget.TextView(c);
