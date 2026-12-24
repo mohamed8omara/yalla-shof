@@ -63,6 +63,14 @@ public class ChannelsActivity extends Activity {
     private ImageButton btnReload;
     private int pendingScroll = -1;
     private boolean loading;
+    /** «الكل» بيعرض الأقسام الأساسية الأول، مش قايمة أفلام أو مسلسلات مبعثرة. */
+    private boolean catGrid;
+    private int page = 90;                 // قد إيه من القسم ظاهر دلوقتي
+    private int matched;                   // القسم فيه قد إيه بالكل
+    private final List<String[]> catCards = new ArrayList<>();
+    private View moreFooter;
+    private TextView moreLabel;
+    public static final String SECTIONS = "@sections";
     private RowAdapter adapter;
     private ProgressBar progress;
     private TextView status;
@@ -108,6 +116,11 @@ public class ChannelsActivity extends Activity {
         }
         tab = getIntent().getIntExtra(EXTRA_TAB, 0);
         pendingCat = getIntent().getStringExtra(EXTRA_CAT);
+        // الأفلام والمسلسلات بتفتح على الأقسام الأساسية، واللي عايز كل حاجة يدوس «كل الأفلام»
+        if (posterMode() && tab != 2 && pendingCat == null) {
+            selectedCat = SECTIONS;
+            catGrid = true;
+        }
         ((TextView) findViewById(R.id.source_name)).setText(tab == 2 ? getString(R.string.home_fav)
                 : posterMode() ? getString(tab == 1 ? R.string.home_movies : R.string.home_series) : source.name);
         if (posterMode()) {
@@ -154,6 +167,8 @@ public class ChannelsActivity extends Activity {
         epgNext = findViewById(R.id.epg_next);
         previewPlay = findViewById(R.id.preview_play);
 
+        moreFooter = buildMoreFooter();
+        list.addFooterView(moreFooter, null, false);
         adapter = new RowAdapter();
         list.setAdapter(adapter);
         // آخر صف مايتقطعش تحت شريط التنقل
@@ -485,7 +500,13 @@ public class ChannelsActivity extends Activity {
             }
         }
         if (posterMode() && tab == 3) resume = store.watchingEpisodes(source.id).size();
-        addCategory(null, getString(R.string.all), currentPlaylist == null || (tab == 3 && seriesError != null && !"empty".equals(seriesError)) ? null : total);
+        catCards.clear();
+        for (Map.Entry<String, Integer> group : counts.entrySet())
+            catCards.add(new String[]{group.getKey(), String.valueOf(group.getValue() == null ? 0 : group.getValue())});
+        boolean grid = posterMode() && tab != 2;
+        if (grid) addCategory(SECTIONS, getString(R.string.sections), null);
+        addCategory(null, getString(grid ? (tab == 1 ? R.string.all_movies : R.string.all_series) : R.string.all),
+                currentPlaylist == null || (tab == 3 && seriesError != null && !"empty".equals(seriesError)) ? null : total);
         if (posterMode()) {
             addCategory(FAVORITES, getString(R.string.home_fav), fav);
             addCategory(RESUME, getString(R.string.continue_watching), resume);
@@ -536,33 +557,49 @@ public class ChannelsActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, Ui.dp(this, 40));
         if (cats.getChildCount() > 0) lp.setMarginStart(Ui.dp(this, 8));
         chip.setLayoutParams(lp);
-        chip.setOnClickListener(v -> { exitSelect(); selectedCat = key; buildCats(); filter(); });
+        chip.setOnClickListener(v -> {
+            exitSelect();
+            selectedCat = key;
+            // «الكل» في الأفلام والمسلسلات بيعرض الأقسام الأساسية الأول
+            catGrid = SECTIONS.equals(key);
+            page = 90;
+            buildCats();
+            filter();
+        });
         Ui.focusLift(chip, 1.03f);
         cats.addView(chip);
     }
 
     private void filter() {
         shown.clear();
-        if (posterMode() && tab == 3 && RESUME.equals(selectedCat)) shown.addAll(store.watchingEpisodes(source.id));
-        else {
-            Set<String> fav = store.favorites();
-            Set<String> watching = store.watchingKeys(source.id);
-            for (Channel c : all) {
-                if (!inTab(c)) continue;
-                if (FAVORITES.equals(selectedCat) && !fav.contains(source.id + "|" + c.key())) continue;
-                if (RESUME.equals(selectedCat) && !store.hasWatchingKey(watching, c.key())) continue;
-                if (RECENT.equals(selectedCat) && !isRecent(c)) continue;
-                if (selectedCat != null && !FAVORITES.equals(selectedCat) && !RESUME.equals(selectedCat) && !RECENT.equals(selectedCat)) {
-                    String g = c.group == null ? "" : c.group.trim();
-                    if (!g.equals(selectedCat)) continue;
+        List<Channel> full = new ArrayList<>();
+        if (catGrid) {
+            matched = catCards.size();
+        } else {
+            if (posterMode() && tab == 3 && RESUME.equals(selectedCat)) full.addAll(store.watchingEpisodes(source.id));
+            else {
+                Set<String> fav = store.favorites();
+                Set<String> watching = store.watchingKeys(source.id);
+                for (Channel c : all) {
+                    if (!inTab(c)) continue;
+                    if (FAVORITES.equals(selectedCat) && !fav.contains(source.id + "|" + c.key())) continue;
+                    if (RESUME.equals(selectedCat) && !store.hasWatchingKey(watching, c.key())) continue;
+                    if (RECENT.equals(selectedCat) && !isRecent(c)) continue;
+                    if (selectedCat != null && !FAVORITES.equals(selectedCat) && !RESUME.equals(selectedCat) && !RECENT.equals(selectedCat)) {
+                        String g = c.group == null ? "" : c.group.trim();
+                        if (!g.equals(selectedCat)) continue;
+                    }
+                    full.add(c);
                 }
-                shown.add(c);
             }
+            if (tab == 2 && !posterMode() && selectedCat == null) full.addAll(store.favoriteEpisodes(source.id));
+            matched = full.size();
+            shown.addAll(full.subList(0, Math.min(matched, Math.max(page, 1))));
         }
-        if (tab == 2 && !posterMode() && selectedCat == null) shown.addAll(store.favoriteEpisodes(source.id));
         adapter.notifyDataSetChanged();
         list.setSelection(0);
-        if (shown.isEmpty()) {
+        updateMore();
+        if (matched == 0) {
             if (progress.getVisibility() != View.VISIBLE) {
                 status.setVisibility(View.VISIBLE);
                 if (tab == 3) {
@@ -578,6 +615,16 @@ public class ChannelsActivity extends Activity {
             status.setVisibility(View.GONE);
         }
         if (previewBox != null) previewBox.setVisibility(View.GONE);
+    }
+
+    /** زرار «إظهار المزيد» تحت القسم: بيكمّل نفس القسم بدل ما يقطعه. */
+    private void updateMore() {
+        if (moreFooter == null) return;
+        boolean more = !catGrid && matched > shown.size();
+        moreFooter.setVisibility(more ? View.VISIBLE : View.GONE);
+        if (more && moreLabel != null) {
+            moreLabel.setText(getString(R.string.show_more, Ui.arabic(String.valueOf(matched - shown.size()))));
+        }
     }
 
     private void setPreview(final Channel c) {
@@ -880,8 +927,8 @@ public class ChannelsActivity extends Activity {
     private int posterCardHeight() {
         // مقاس واحد لكل البوسترات: ٢:٣ زي بوسترات الأفلام، من عرض العمود مش من طول الشاشة
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        int column = (dm.widthPixels - px(32) - px(12)) / 2;
-        return Math.max(Ui.dp(this, 120), column * 3 / 2);
+        int column = (dm.widthPixels - px(28) - px(10)) / 3;
+        return Math.max(Ui.dp(this, 110), column * 3 / 2);
     }
 
     /** The bar along the bottom, the same five places as the home screen, current one in gold. */
@@ -1104,28 +1151,28 @@ public class ChannelsActivity extends Activity {
         });
     }
 
-    /** Two posters to a row in the film and series screens, like the reference layout. */
-    private View posterPair(int rowIndex, View convert, ViewGroup parent) {
+    /** Three posters to a row in the film and series screens. */
+    private View posterRow(int rowIndex, View convert, ViewGroup parent) {
         LinearLayout row;
-        if (convert instanceof LinearLayout && ((LinearLayout) convert).getChildCount() == 2) {
+        if (convert instanceof LinearLayout && ((LinearLayout) convert).getChildCount() == 3) {
             row = (LinearLayout) convert;
         } else {
             row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-            row.setPadding(px(16), px(6), px(16), px(6));
-            for (int k = 0; k < 2; k++) {
+            row.setPadding(px(14), px(6), px(14), px(6));
+            for (int k = 0; k < 3; k++) {
                 View cell = LayoutInflater.from(this).inflate(R.layout.item_catalog_poster, row, false);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-                if (k == 0) lp.setMarginStart(px(6));
-                else lp.setMarginEnd(px(6));
+                if (k == 0) lp.setMarginStart(px(5));
+                else lp.setMarginEnd(px(5));
                 row.addView(cell, lp);
             }
         }
         int cardH = posterCardHeight();
         int imgH = cardH;
-        for (int k = 0; k < 2; k++) {
-            int index = rowIndex * 2 + k;
+        for (int k = 0; k < 3; k++) {
+            int index = rowIndex * 3 + k;
             View cell = row.getChildAt(k);
             View box = (View) cell.findViewById(R.id.logo).getParent();
             if (box.getLayoutParams().height != imgH) {
@@ -1143,20 +1190,106 @@ public class ChannelsActivity extends Activity {
         return row;
     }
 
+    /** The main lists of the section, as cards: pick one to see what is inside it. */
+    private View catRow(int rowIndex, View convert, ViewGroup parent) {
+        LinearLayout row;
+        if (convert instanceof LinearLayout && "catrow".equals(convert.getTag())) {
+            row = (LinearLayout) convert;
+        } else {
+            row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            row.setTag("catrow");
+            row.setPadding(px(14), px(6), px(14), px(6));
+            for (int k = 0; k < 3; k++) {
+                LinearLayout cell = new LinearLayout(this);
+                cell.setOrientation(LinearLayout.VERTICAL);
+                cell.setBackgroundResource(R.drawable.bg_card_round);
+                cell.setPadding(px(12), px(14), px(12), px(14));
+                cell.setFocusable(true);
+                TextView title = new TextView(this);
+                title.setId(android.R.id.text1);
+                title.setTextSize(14);
+                title.setMaxLines(2);
+                title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                title.setTextColor(getColor(R.color.cream));
+                cell.addView(title, new LinearLayout.LayoutParams(-1, -2));
+                TextView count = new TextView(this);
+                count.setId(android.R.id.text2);
+                count.setTextSize(11);
+                count.setTextColor(getColor(R.color.faint));
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+                cp.topMargin = px(4);
+                cell.addView(count, cp);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(84), 1f);
+                lp.setMarginStart(px(5));
+                lp.setMarginEnd(px(5));
+                row.addView(cell, lp);
+            }
+        }
+        for (int k = 0; k < 3; k++) {
+            int index = rowIndex * 3 + k;
+            View cell = row.getChildAt(k);
+            if (index < catCards.size()) {
+                cell.setVisibility(View.VISIBLE);
+                final String name = catCards.get(index)[0];
+                final int count = Integer.parseInt(catCards.get(index)[1]);
+                ((TextView) cell.findViewById(android.R.id.text1)).setText(name);
+                TextView c2 = cell.findViewById(android.R.id.text2);
+                c2.setText(Ui.arabic(String.valueOf(count)));
+                c2.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
+                cell.setOnClickListener(v -> {
+                    selectedCat = name;
+                    catGrid = false;
+                    page = 90;
+                    buildCats();
+                    filter();
+                });
+            } else {
+                cell.setVisibility(View.INVISIBLE);
+            }
+        }
+        return row;
+    }
+
+    private View buildMoreFooter() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(android.view.Gravity.CENTER);
+        box.setPadding(px(14), px(10), px(14), px(10));
+        box.setVisibility(View.GONE);
+        moreLabel = new TextView(this);
+        moreLabel.setTextSize(13);
+        moreLabel.setTextColor(getColor(R.color.accent_ink));
+        moreLabel.setGravity(android.view.Gravity.CENTER);
+        moreLabel.setBackgroundResource(R.drawable.bg_chip_selected);
+        moreLabel.setPadding(px(18), px(10), px(18), px(10));
+        moreLabel.setFocusable(true);
+        moreLabel.setOnClickListener(v -> {
+            page += 90;
+            filter();
+        });
+        box.addView(moreLabel, new LinearLayout.LayoutParams(-2, -2));
+        return box;
+    }
+
     private class RowAdapter extends BaseAdapter {
         @Override public int getCount() {
-            if (posterMode()) return (shown.size() + 1) / 2;
+            if (catGrid) return (catCards.size() + 2) / 3;
+            if (posterMode()) return (shown.size() + 2) / 3;
             return shown.size();
         }
         @Override public Object getItem(int i) {
-            if (posterMode()) return shown.get(Math.min(i * 2, Math.max(0, shown.size() - 1)));
+            if (catGrid) return catCards.isEmpty() ? null : catCards.get(Math.min(i * 3, catCards.size() - 1))[0];
+            if (posterMode()) return shown.get(Math.min(i * 3, Math.max(0, shown.size() - 1)));
             return shown.get(i);
         }
         @Override public long getItemId(int i) { return i; }
 
         @Override
         public View getView(int pos, View convert, ViewGroup parent) {
-            if (posterMode()) return posterPair(pos, convert, parent);
+            if (catGrid) return catRow(pos, convert, parent);
+            if (posterMode()) return posterRow(pos, convert, parent);
             View v = convert != null ? convert
                     : LayoutInflater.from(ChannelsActivity.this).inflate(R.layout.item_channel, parent, false);
             final Channel c = shown.get(pos);

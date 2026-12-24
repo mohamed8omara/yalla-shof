@@ -131,6 +131,9 @@ public class HomeActivity extends Activity {
             rebuild();
             loadInBackground();
         }), roundParams(8));
+        // الجير فوق زي ما محمد شايفه، مش مستخبي في آخر الصفحة بس
+        bar.addView(iconButton(R.drawable.ic_settings, R.string.settings,
+                v -> startActivity(new Intent(this, SettingsActivity.class))), roundParams(8));
         return bar;
     }
 
