@@ -593,6 +593,17 @@
                     android:text="@string/set_tmdb_sub"
                     android:textColor="@color/text_dim"
                     android:textSize="@dimen/text_small" />
+
+                <TextView
+                    android:id="@+id/tmdb_key_link"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/tmdb_key_link"
+                    android:textColor="@color/accent"
+                    android:textSize="@dimen/text_small"
+                    android:fontFamily="sans-serif-medium"
+                    android:focusable="true" />
             </LinearLayout>
 
             <Switch

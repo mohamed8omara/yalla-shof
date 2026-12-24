@@ -200,7 +200,16 @@ public class SettingsActivity extends Activity {
         rowTmdb.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { swTmdb.setChecked(!swTmdb.isChecked()); }
         });
-        // الضغطة المطوّلة تفتح شاشة الحساب اللي فيها خانة المفتاح نفسه
+        // لينك واضح لخانة المفتاح نفسها
+        View keyLink = findViewById(R.id.tmdb_key_link);
+        if (keyLink != null) {
+            keyLink.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    startActivity(new Intent(SettingsActivity.this, AccountActivity.class));
+                }
+            });
+        }
+        // الضغطة المطوّلة على الصف برضه تفتح شاشة الحساب
         rowTmdb.setOnLongClickListener(new View.OnLongClickListener() {
             @Override public boolean onLongClick(View v) {
                 startActivity(new Intent(SettingsActivity.this, AccountActivity.class));

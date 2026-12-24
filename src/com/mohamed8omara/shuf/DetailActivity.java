@@ -155,16 +155,34 @@ public class DetailActivity extends Activity {
         BottomNav.attach(this, fromTab == 0 ? BottomNav.TAB_LIVE : fromTab == 1 ? BottomNav.TAB_MOVIES
                 : fromTab == 3 ? BottomNav.TAB_SERIES : BottomNav.TAB_NONE, sourceId);
         // من غير TMDB مفيش صورة خلفية: الهيرو بيتقصّر ومفيش مساحة سودة فاضية
+        // الشريط اللي فوق اتشال خالص: الصفحة بتبدأ بالبوستر والاسم، وسهم الرجوع عايم فوق المحتوى
         View heroBox = findViewById(R.id.hero);
-        View backdropView = findViewById(R.id.backdrop);
-        if (!hasKey) {
-            if (backdropView != null) backdropView.setVisibility(View.GONE);
-            if (heroBox != null) {
-                android.view.ViewGroup.LayoutParams hp = heroBox.getLayoutParams();
-                hp.height = dp(56);
-                heroBox.setLayoutParams(hp);
-                heroBox.setBackgroundResource(R.color.bg);
+        if (heroBox != null) heroBox.setVisibility(View.GONE);
+        View contentRoot = findViewById(android.R.id.content);
+        if (contentRoot instanceof android.widget.FrameLayout) {
+            android.widget.ImageButton floatingBack = new android.widget.ImageButton(this);
+            floatingBack.setImageResource(R.drawable.ic_back);
+            floatingBack.setBackgroundResource(R.drawable.bg_button_secondary);
+            floatingBack.setContentDescription(getString(R.string.back));
+            floatingBack.setPadding(dp(10), dp(10), dp(10), dp(10));
+            floatingBack.setOnClickListener(v -> finish());
+            // على الشمال فوق، بعيد عن البوستر اللي على اليمين
+            android.widget.FrameLayout.LayoutParams fp = new android.widget.FrameLayout.LayoutParams(
+                    dp(40), dp(40), Gravity.TOP | Gravity.END);
+            fp.setMargins(0, dp(10), dp(10), 0);
+            ((android.widget.FrameLayout) contentRoot).addView(floatingBack, fp);
+            // المحتوى ينزل شوية تحت الزرار العايم
+            View scroller = findViewById(android.R.id.content);
+            ViewGroup inner = null;
+            if (scroller instanceof ViewGroup && ((ViewGroup) scroller).getChildCount() > 0) {
+                View first = ((ViewGroup) scroller).getChildAt(0);
+                if (first instanceof ViewGroup && ((ViewGroup) first).getChildCount() > 0
+                        && ((ViewGroup) first).getChildAt(0) instanceof ViewGroup) {
+                    inner = (ViewGroup) ((ViewGroup) first).getChildAt(0);
+                }
             }
+            if (inner != null) inner.setPadding(inner.getPaddingLeft(), dp(56),
+                    inner.getPaddingRight(), inner.getPaddingBottom());
         }
         // شارة «فيلم/مسلسل» كانت معلقة في الفراغ: النوع بيبان من العنوان والبيانات
         findViewById(R.id.kind_badge).setVisibility(View.GONE);
@@ -226,6 +244,22 @@ public class DetailActivity extends Activity {
             else if (Character.isWhitespace(ch)) sb.append(' ');
         }
         return sb.toString().trim();
+    }
+
+    /** حالة العمل من TMDB إنجليزي: بتتعرض عربي. */
+    private String arStatus(String status) {
+        if (status == null) return "";
+        String t = status.trim();
+        String low = t.toLowerCase(java.util.Locale.ROOT);
+        if (low.startsWith("returning")) return "مسلسل مستمر";
+        if (low.equals("ended")) return "منتهي";
+        if (low.equals("released")) return "صادر";
+        if (low.equals("in production")) return "تحت الإنتاج";
+        if (low.equals("canceled") || low.equals("cancelled")) return "متوقف";
+        if (low.equals("planned")) return "مخطط";
+        if (low.equals("rumored")) return "متداول";
+        if (low.equals("pilot")) return "حلقة تجريبية";
+        return t;
     }
 
     private boolean isPanelSeries() {
@@ -291,8 +325,8 @@ public class DetailActivity extends Activity {
         StringBuilder m = new StringBuilder();
         if (!item.year.isEmpty()) m.append(item.year);
         if (!item.rating.isEmpty()) { if (m.length() > 0) m.append(" · "); m.append("★ ").append(item.rating); }
-        if (!item.status.isEmpty()) { if (m.length() > 0) m.append(" · "); m.append(item.status); }
-        meta.setText(m.toString());
+        if (!item.status.isEmpty()) { if (m.length() > 0) m.append(" · "); m.append(arStatus(item.status)); }
+        meta.setText(Ui.arabic(m.toString()));
         genres.setText(item.genres);
         if (item.overview != null && !item.overview.trim().isEmpty()) {
             overview.setText(item.overview.trim());
@@ -807,7 +841,8 @@ public class DetailActivity extends Activity {
         if (overview != null) overview.setVisibility(infoOn && hasOverview ? View.VISIBLE : View.GONE);
         if (castView != null) castView.setVisibility(infoOn && hasCast ? View.VISIBLE : View.GONE);
         if (castLabelView != null) castLabelView.setVisibility(infoOn && hasCast ? View.VISIBLE : View.GONE);
-        if (hintView != null && hintView.getTag() != null) hintView.setVisibility(infoOn ? View.VISIBLE : View.GONE);
+        if (hintView != null) hintView.setVisibility(View.GONE);
+        if (seasonsLabel != null && infoOn) seasonsLabel.setVisibility(View.GONE);
         if (simView != null) simView.setVisibility(similarOn && hasSimilar ? View.VISIBLE : View.GONE);
         if (simLabel != null) simLabel.setVisibility(similarOn && hasSimilar ? View.VISIBLE : View.GONE);
     }

@@ -132,6 +132,7 @@
     <string name="detail_series">مسلسل</string>
     <string name="detail_loading">بنجيب التفاصيل…</string>
     <string name="detail_no_match">مفيش بيانات إضافية متاحة للعنصر ده.</string>
+    <string name="tmdb_key_link">إضافة أو تغيير المفتاح ›</string>
     <string name="tmdb_notice">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="set_tmdb">مفتاح TMDB</string>
     <string name="set_tmdb_sub">لعرض القصة والأبطال والمواسم والأعمال المشابهة</string>

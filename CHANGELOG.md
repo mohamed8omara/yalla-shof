@@ -7,6 +7,11 @@
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
 ## [0.6.4] - 2026-12-24 (test build)
+- Settings has a clear «إضافة أو تغيير المفتاح ›» link inside the TMDB row, so the key screen is one tap away.
+- The dark bar on top of the film and series page is gone entirely: the page starts with the poster and the name, and the back arrow floats over the content with no bar behind it.
+- «المواسم» only shows in the episodes tab; the information tab no longer carries an empty heading.
+- The data line is fully Arabic, digits included: «٢٠٢٦ · مسلسل مستمر · ٦ حلقات» instead of the English status.
+- The TMDB notice line is off the film and series page; it stays in the about screen only.
 
 - The series page starts with a slim top bar instead of a dark empty box; the poster, the title, the type and the data sit right under it, fully visible.
 - Episode rows show the code once, not twice.
