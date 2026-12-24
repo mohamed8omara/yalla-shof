@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- المسافات: 4 / 8 / 12 / 16 / 20 / 24 / 32 -->
-    <dimen name="pad_screen">20dp</dimen>
+    <dimen name="pad_screen">16dp</dimen>
     <dimen name="pad_card">16dp</dimen>
     <dimen name="gap_xs">4dp</dimen>
     <dimen name="gap_s">8dp</dimen>
@@ -33,6 +33,12 @@
     <dimen name="chip_pad_h">16dp</dimen>
     <dimen name="chip_pad_v">9dp</dimen>
     <dimen name="player_control">54dp</dimen>
-    <dimen name="player_btn">46dp</dimen>
+    <dimen name="player_btn">52dp</dimen>
     <dimen name="cats_width">92dp</dimen>
+    <dimen name="header_h">64dp</dimen>
+    <dimen name="search_h">56dp</dimen>
+    <dimen name="chip_h">48dp</dimen>
+    <dimen name="poster_gap">10dp</dimen>
+    <dimen name="nav_h">76dp</dimen>
+    <dimen name="card_radius">16dp</dimen>
 </resources>

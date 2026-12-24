@@ -67,7 +67,7 @@ public class HomeActivity extends Activity {
         root.setBackgroundResource(R.drawable.bg_home_bg);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
-        root.addView(header(), new LinearLayout.LayoutParams(-1, dp(52)));
+        root.addView(header(), new LinearLayout.LayoutParams(-1, dp(UiDimensions.HEADER)));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -90,7 +90,7 @@ public class HomeActivity extends Activity {
         nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setBackgroundResource(R.drawable.bg_home_card);
-        root.addView(nav, new LinearLayout.LayoutParams(-1, dp(58)));
+        root.addView(nav, new LinearLayout.LayoutParams(-1, dp(UiDimensions.NAV)));
         return root;
     }
 

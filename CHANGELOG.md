@@ -6,6 +6,13 @@
 
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
+## [0.5.8] - 2026-12-24 (test build)
+
+- Design system applied across the app: background #08121D, surface #111F2E, cards #132231, accent #23DCBE (the old #40C4B4 is gone), text #F0F5FA, secondary #9BABBB, borders #27394B.
+- One place for the sizes: side margin 16, header 64 with 52 buttons, search field 56, category chips 48, poster gap 10, bottom bar 76, corner radius 16. Films, series and live all read the same values.
+- The poster width is computed from the screen width at three columns with a 2:3 ratio and centre-crop, the name sits under the poster, and both screens share the same structure.
+- Cards get 16dp corners and a 1dp border in the new border colour.
+
 ## [0.5.7] - 2026-12-24 (test build)
 
 - The line under a poster shows the duration, or the year when the source has no duration. The playlist group name is no longer repeated under every card.

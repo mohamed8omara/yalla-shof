@@ -545,7 +545,7 @@ public class ChannelsActivity extends Activity {
         chip.setMaxLines(1);
         chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
         chip.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, Ui.dp(this, 40));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, Ui.dp(this, UiDimensions.CHIP));
         if (cats.getChildCount() > 0) lp.setMarginStart(Ui.dp(this, 8));
         chip.setLayoutParams(lp);
         chip.setOnClickListener(v -> {
@@ -951,7 +951,9 @@ public class ChannelsActivity extends Activity {
     private int posterCardHeight() {
         // مقاس واحد لكل البوسترات: ٢:٣ زي بوسترات الأفلام، من عرض العمود مش من طول الشاشة
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        int column = (dm.widthPixels - px(20) - px(30)) / 3;
+        // عرض البوستر بيتحسب من عرض الشاشة: ٣ أعمدة + هامشين + فراغين
+        int gap = Ui.dp(this, UiDimensions.POSTER_GAP);
+        int column = (dm.widthPixels - 2 * Ui.dp(this, UiDimensions.SIDE) - 2 * gap) / UiDimensions.COLUMNS;
         return Math.max(Ui.dp(this, 110), column * 3 / 2);
     }
 
@@ -967,7 +969,7 @@ public class ChannelsActivity extends Activity {
         nav.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         nav.setGravity(android.view.Gravity.CENTER_VERTICAL);
         nav.setBackgroundResource(R.drawable.bg_nav_bar);
-        root.addView(nav, new LinearLayout.LayoutParams(-1, Ui.dp(this, 56)));
+        root.addView(nav, new LinearLayout.LayoutParams(-1, Ui.dp(this, UiDimensions.NAV)));
         addNavItem(nav, 0, R.string.home_live_008, R.drawable.ic_tv);
         addNavItem(nav, 1, R.string.home_movies, R.drawable.ic_movie_home);
         addNavItem(nav, 3, R.string.home_series, R.drawable.ic_series_home);
@@ -1180,12 +1182,14 @@ public class ChannelsActivity extends Activity {
             row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-            row.setPadding(px(10), px(8), px(10), px(8));
+            int side = Ui.dp(this, UiDimensions.SIDE);
+            int gap = Ui.dp(this, UiDimensions.POSTER_GAP) / 2;
+            row.setPadding(side, Ui.dp(this, 8), side, Ui.dp(this, 8));
             for (int k = 0; k < 3; k++) {
                 View cell = LayoutInflater.from(this).inflate(R.layout.item_catalog_poster, row, false);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-                lp.setMarginStart(px(5));
-                lp.setMarginEnd(px(5));
+                lp.setMarginStart(gap);
+                lp.setMarginEnd(gap);
                 row.addView(cell, lp);
             }
         }
