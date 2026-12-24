@@ -6,6 +6,14 @@
 
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
+## [0.6.3] - 2026-12-24 (test build)
+
+- The film and series page no longer opens with an empty black hero: when TMDB is off there is no backdrop, so the hero shrinks to a thin bar and the page starts with the poster and the title.
+- The English TMDB notice is gone from the page while TMDB is off.
+- The «الحلقات» tab only shows for series; a film has information and similar only.
+- The «فيلم / مسلسل» badge is off the hero; the type is clear from the title and the data line.
+- The teal line under the title is a short 56dp rule instead of a long one that gets cut.
+
 ## [0.6.2] - 2026-12-24 (test build)
 - The empty space under the home content no longer grows on every tap: the bar is removed before it is added again and the bottom padding is always the original padding plus 76, never added on top of itself.
 - TMDB has a switch in settings: off by default, stored between launches. While it is off nothing calls TMDB and every film and series page is built from the source data only. Turning it on brings the TMDB search, details, posters and episodes back.

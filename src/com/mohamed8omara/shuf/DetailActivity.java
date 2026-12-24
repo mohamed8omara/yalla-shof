@@ -152,7 +152,23 @@ public class DetailActivity extends Activity {
         int fromTab = getIntent().getIntExtra("tab", series ? 3 : 1);
         BottomNav.attach(this, fromTab == 0 ? BottomNav.TAB_LIVE : fromTab == 1 ? BottomNav.TAB_MOVIES
                 : fromTab == 3 ? BottomNav.TAB_SERIES : BottomNav.TAB_NONE, sourceId);
-        ((TextView) findViewById(R.id.kind_badge)).setText(series ? R.string.detail_series : R.string.detail_movie);
+        // من غير TMDB مفيش صورة خلفية: الهيرو بيتقصّر ومفيش مساحة سودة فاضية
+        View heroBox = findViewById(R.id.hero);
+        View backdropView = findViewById(R.id.backdrop);
+        if (!hasKey) {
+            if (backdropView != null) backdropView.setVisibility(View.GONE);
+            if (heroBox != null) {
+                android.view.ViewGroup.LayoutParams hp = heroBox.getLayoutParams();
+                hp.height = dp(84);
+                heroBox.setLayoutParams(hp);
+                heroBox.setBackgroundResource(R.color.bg);
+            }
+        }
+        // شارة «فيلم/مسلسل» كانت معلقة في الفراغ: النوع بيبان من العنوان والبيانات
+        findViewById(R.id.kind_badge).setVisibility(View.GONE);
+        // تاب الحلقات للمسلسلات بس
+        View tabEpisodes = findViewById(R.id.tab_episodes);
+        if (!series && tabEpisodes != null) tabEpisodes.setVisibility(View.GONE);
         title.setText(name == null ? "" : name);
         overview.setText(R.string.detail_loading);
         if (logo != null && !logo.isEmpty()) {
@@ -230,7 +246,7 @@ public class DetailActivity extends Activity {
     }
 
     private void showPanelOnly() {
-        hint.setVisibility(hasKey ? View.GONE : View.VISIBLE);
+        hint.setVisibility(View.GONE);
         overview.setText(R.string.detail_no_match);
         castLabel.setVisibility(View.GONE);
         cast.setVisibility(View.GONE);

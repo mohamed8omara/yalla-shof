@@ -7,6 +7,7 @@
     android:background="@color/bg">
 
     <FrameLayout
+        android:id="@+id/hero"
         android:layout_width="match_parent"
         android:layout_height="210dp"
         android:background="@drawable/bg_hero">
@@ -91,8 +92,8 @@
                         android:ellipsize="end" />
 
                     <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
+                        android:layout_width="56dp"
+                        android:layout_height="2dp"
                         android:layout_marginTop="8dp"
                         android:background="@drawable/bg_titer_line" />
 
