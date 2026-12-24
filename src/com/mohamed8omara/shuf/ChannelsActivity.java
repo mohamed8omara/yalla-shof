@@ -251,18 +251,8 @@ public class ChannelsActivity extends Activity {
             @Override public void onClick(View v) { reloadPlaylist(); }
         });
         // مفيش زرار إعدادات فوق: الأيقونة دي بحث في كل الشاشات
-        android.widget.ImageButton topAction = findViewById(R.id.btn_settings);
-        if (topAction != null) {
-            topAction.setImageResource(R.drawable.ic_search);
-            topAction.setContentDescription(getString(R.string.search));
-            topAction.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    Intent i = new Intent(ChannelsActivity.this, SearchActivity.class);
-                    i.putExtra("source", source.id);
-                    startActivity(i);
-                }
-            });
-        }
+        // البحث في الخانة بس، مش أيقونة فوق كمان
+        hide(R.id.btn_settings);
         if (previewPlay != null) {
             previewPlay.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { if (previewChannel != null) play(previewChannel); }
@@ -603,6 +593,13 @@ public class ChannelsActivity extends Activity {
         adapter.notifyDataSetChanged();
         list.setSelection(0);
         updateMore();
+        TextView head = findViewById(R.id.source_name);
+        if (head != null) {
+            if (!catRows && !catGrid && selectedCat != null && !selectedCat.startsWith("@"))
+                head.setText(prettyGroup(selectedCat));
+            else head.setText(tab == 2 ? getString(R.string.home_fav)
+                    : posterMode() ? getString(tab == 1 ? R.string.home_movies : R.string.home_series) : source.name);
+        }
         if (matched == 0) {
             if (progress.getVisibility() != View.VISIBLE) {
                 status.setVisibility(View.VISIBLE);
@@ -954,7 +951,7 @@ public class ChannelsActivity extends Activity {
     private int posterCardHeight() {
         // مقاس واحد لكل البوسترات: ٢:٣ زي بوسترات الأفلام، من عرض العمود مش من طول الشاشة
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        int column = (dm.widthPixels - px(36) - px(18)) / 3;
+        int column = (dm.widthPixels - px(20) - px(30)) / 3;
         return Math.max(Ui.dp(this, 110), column * 3 / 2);
     }
 
@@ -1118,16 +1115,9 @@ public class ChannelsActivity extends Activity {
         TextView epChip = row.findViewById(R.id.ep_chip);
         // عدد الحلقات بقى شارة على البوستر نفسها
         if (epChip != null) epChip.setVisibility(View.GONE);
+        // عدد الحلقات بقى في صفحة التفاصيل، مش على الكارت
         TextView epBadge = row.findViewById(R.id.ep_badge);
-        if (epBadge != null) {
-            int total = store.episodeCount(source.id, c.key());
-            if (total > 0) {
-                epBadge.setVisibility(View.VISIBLE);
-                epBadge.setText(getString(R.string.ep_badge, Ui.arabic(String.valueOf(total))));
-            } else {
-                epBadge.setVisibility(View.GONE);
-            }
-        }
+        if (epBadge != null) epBadge.setVisibility(View.GONE);
         TextView rate = row.findViewById(R.id.rating);
         TextView star = row.findViewById(R.id.star);
         String quality = qualityOf(c.name);
@@ -1136,10 +1126,8 @@ public class ChannelsActivity extends Activity {
             q.setVisibility(quality == null ? View.GONE : View.VISIBLE);
             if (quality != null) q.setText(quality);
         }
-        String group = prettyGroup(c.group == null ? "" : c.group.trim());
-        String extra = c.episodeDuration != null && !c.episodeDuration.isEmpty()
+        String sub = c.episodeDuration != null && !c.episodeDuration.isEmpty()
                 ? Ui.arabic(c.episodeDuration) : (year == null ? "" : Ui.arabic(year));
-        String sub = group.isEmpty() ? extra : (extra.isEmpty() ? group : group + "  ·  " + extra);
         if (yr != null) {
             yr.setVisibility(sub.isEmpty() ? View.GONE : View.VISIBLE);
             if (!sub.isEmpty()) yr.setText(sub);
@@ -1192,12 +1180,12 @@ public class ChannelsActivity extends Activity {
             row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-            row.setPadding(px(18), px(10), px(18), px(10));
+            row.setPadding(px(10), px(8), px(10), px(8));
             for (int k = 0; k < 3; k++) {
                 View cell = LayoutInflater.from(this).inflate(R.layout.item_catalog_poster, row, false);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-                if (k == 0) lp.setMarginStart(px(9));
-                else lp.setMarginEnd(px(9));
+                lp.setMarginStart(px(5));
+                lp.setMarginEnd(px(5));
                 row.addView(cell, lp);
             }
         }

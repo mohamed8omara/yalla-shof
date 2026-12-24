@@ -209,6 +209,21 @@ public class DetailActivity extends Activity {
         return seriesId != null && !seriesId.isEmpty();
     }
 
+    /** عدد الحلقات جنب البوستر في صفحة التفاصيل. */
+    private void showEpisodeCount() {
+        if (meta == null) return;
+        int n = store.episodeCount(sourceId, key);
+        if (n <= 0 && !panelSeasons.isEmpty()) {
+            n = 0;
+            for (List<Channel> list : panelSeasons.values()) n += list.size();
+        }
+        if (n <= 0) return;
+        String count = getString(R.string.episodes_count, Ui.arabic(String.valueOf(n)));
+        String current = meta.getText() == null ? "" : meta.getText().toString().trim();
+        if (current.contains(count)) return;
+        meta.setText(current.isEmpty() ? count : current + "  ·  " + count);
+    }
+
     private void showPanelOnly() {
         hint.setVisibility(hasKey ? View.GONE : View.VISIBLE);
         overview.setText(R.string.detail_no_match);
@@ -266,6 +281,7 @@ public class DetailActivity extends Activity {
             cast.setVisibility(View.VISIBLE);
             cast.setText(item.cast);
         }
+        showEpisodeCount();
         if (!isPanelSeries() && !item.seasons.isEmpty()) {
             seasonsLabel.setVisibility(View.VISIBLE);
             buildSeasons();
@@ -442,6 +458,7 @@ public class DetailActivity extends Activity {
                             if (l == null) { l = new ArrayList<>(); panelSeasons.put(k, l); }
                             l.add(e);
                         }
+                        showEpisodeCount();
                         buildPanelSeasons();
                     }
                 });

@@ -6,6 +6,17 @@
 
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
+## [0.5.7] - 2026-12-24 (test build)
+
+- The line under a poster shows the duration, or the year when the source has no duration. The playlist group name is no longer repeated under every card.
+- Long names take two lines before they are cut.
+- Every poster cell keeps its own gap, so the cards are the same width on the films and the series screens.
+- The thin grey bar on the side of the list is gone.
+- One search only: the field stays, the search icon in the top bar is removed.
+- Inside a category the header shows the category name, and back returns to the categories.
+- The grid fills the width: a small side margin, bigger posters and one even gap between the cards.
+- No episode badge on the grid cards; the episode count sits next to the poster inside the detail page.
+
 ## [0.5.6] - 2026-12-24 (test build)
 - The films and series screens open on the categories as rows under each other, the same shape as the channel rows: the category name on the right, the number of titles on the left, and an arrow to go in. Picking a category shows its 3-column grid, and back returns to the categories.
 - Films and series cards follow the reference: a small dark badge on the poster's corner with the episode count, the name in bold under the poster, and a thin grey line under it with the category and the duration.

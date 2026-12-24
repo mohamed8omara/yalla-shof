@@ -99,6 +99,7 @@
     <string name="subs_off">بدون ترجمة</string>
     <string name="ep_badge">الحلقة %1$s</string>
     <string name="items_count">%1$s عنصر</string>
+    <string name="episodes_count">%1$s حلقة</string>
     <string name="open_failed">مش قادر أفتح العنصر ده</string>
     <string name="detail_failed">حصلت مشكلة وأنا بعرض الصفحة دي</string>
     <string name="sections">الأقسام</string>
