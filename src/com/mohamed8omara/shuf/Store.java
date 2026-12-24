@@ -231,6 +231,11 @@ public class Store {
     public void setExternalPackage(String pkg) { prefs.edit().putString(K_EXT_PKG, pkg == null ? "" : pkg).apply(); }
 
     /** Play the next episode by itself when one ends. On unless the user turns it off. */
+    /** TMDB integration: off by default, the user turns it on from settings. */
+    public boolean tmdbEnabled() { return prefs.getBoolean("tmdb_enabled", false); }
+
+    public void setTmdbEnabled(boolean v) { prefs.edit().putBoolean("tmdb_enabled", v).apply(); }
+
     public boolean autoplayNext() { return prefs.getBoolean("autoplay_next", true); }
 
     public void setAutoplayNext(boolean v) { prefs.edit().putBoolean("autoplay_next", v).apply(); }

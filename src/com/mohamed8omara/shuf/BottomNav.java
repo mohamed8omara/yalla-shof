@@ -25,10 +25,23 @@ public final class BottomNav {
         View content = a.findViewById(android.R.id.content);
         if (!(content instanceof FrameLayout)) return;
         FrameLayout host = (FrameLayout) content;
+
+        // الشريط بيتشال قبل ما يتحط تاني، والهامش بيتحسب من الأصل مش بيتراكم
+        View previous = host.findViewWithTag("bottom_nav_bar");
+        if (previous != null) host.removeView(previous);
+
         View root = host.getChildAt(0);
         if (root != null) {
+            Object stored = root.getTag(R.id.nav_base_padding);
+            int base;
+            if (stored instanceof Integer) {
+                base = (Integer) stored;
+            } else {
+                base = root.getPaddingBottom();
+                root.setTag(R.id.nav_base_padding, base);
+            }
             root.setPadding(root.getPaddingLeft(), root.getPaddingTop(), root.getPaddingRight(),
-                    root.getPaddingBottom() + Ui.dp(a, UiDimensions.NAV));
+                    base + Ui.dp(a, UiDimensions.NAV));
         }
         LinearLayout nav = new LinearLayout(a);
         nav.setOrientation(LinearLayout.HORIZONTAL);
@@ -50,6 +63,7 @@ public final class BottomNav {
         item(a, nav, active == TAB_SERIES, R.string.home_series, R.drawable.ic_series_home,
                 v -> open(a, sourceId, 3));
 
+        nav.setTag("bottom_nav_bar");
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, Ui.dp(a, UiDimensions.NAV), Gravity.BOTTOM);
         host.addView(nav, lp);

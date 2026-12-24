@@ -164,7 +164,8 @@ public class DetailActivity extends Activity {
         });
 
         String tmdbKey = store.tmdbKey();
-        hasKey = Tmdb.looksValid(tmdbKey);
+        // TMDB مقفول افتراضياً: مفيش أي طلب لحد ما المستخدم يفتحه من الإعدادات
+        hasKey = store.tmdbEnabled() && Tmdb.looksValid(tmdbKey);
         if (isPanelSeries()) {
             // episodes come from the panel itself; TMDB only decorates the page
             hint.setVisibility(View.GONE);

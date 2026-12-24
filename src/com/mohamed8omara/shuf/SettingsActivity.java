@@ -188,10 +188,23 @@ public class SettingsActivity extends Activity {
         });
         Ui.focusLift(rowSources, 1.01f);
 
+        // مفتاح TMDB: مقفول افتراضياً، وبيفتح/يقفل كل تكامل TMDB فوراً
+        final android.widget.Switch swTmdb = findViewById(R.id.sw_tmdb);
+        swTmdb.setChecked(store.tmdbEnabled());
+        swTmdb.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(android.widget.CompoundButton btn, boolean checked) {
+                store.setTmdbEnabled(checked);
+            }
+        });
         View rowTmdb = findViewById(R.id.row_tmdb);
         rowTmdb.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
+            @Override public void onClick(View v) { swTmdb.setChecked(!swTmdb.isChecked()); }
+        });
+        // الضغطة المطوّلة تفتح شاشة الحساب اللي فيها خانة المفتاح نفسه
+        rowTmdb.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
                 startActivity(new Intent(SettingsActivity.this, AccountActivity.class));
+                return true;
             }
         });
         Ui.focusLift(rowTmdb, 1.01f);

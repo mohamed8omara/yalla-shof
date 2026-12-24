@@ -6,6 +6,16 @@
 
 العد عشري: 0.1.4 ثم 0.1.5 … لحد 0.1.9، وبعدها 0.2.0، و0.9 تبقى 1.0. مفيش 0.10 في أي خانة. الرقم بيتغير لما محمد يقوله بس.
 
+## [0.6.2] - 2026-12-24 (test build)
+- The empty space under the home content no longer grows on every tap: the bar is removed before it is added again and the bottom padding is always the original padding plus 76, never added on top of itself.
+- TMDB has a switch in settings: off by default, stored between launches. While it is off nothing calls TMDB and every film and series page is built from the source data only. Turning it on brings the TMDB search, details, posters and episodes back.
+- The TMDB key entry moved behind a long press on that row; the row itself toggles the switch.
+- Home rows: the cards are one size, names take two lines, the line under the name is bigger and brighter, the rail ends with a margin so the last card is not cut, and «الأكثر مشاهدة» has its «المزيد» link. A card with no poster shows the title's letter instead of a blank box.
+
+- A settings gear is back in the home header, the same size and style as the other header icons. The long press on the app name still opens settings too.
+- No sources button anywhere; managing sources stays inside settings.
+- Settings is reachable from the home screen only.
+
 ## [0.6.1] - 2026-12-24 (test build)
 
 - Category rows show the name only: the item count is gone, the name is centred, and the chevron stays at the far left. The same for films, series and live.

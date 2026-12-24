@@ -133,7 +133,9 @@ public class HomeActivity extends Activity {
             rebuild();
             loadInBackground();
         }), roundParams(8));
-        // مفيش زرار إعدادات ظاهر: الإعدادات بتتفتح بضغطة مطوّلة على اسم التطبيق
+        // جير الإعدادات ظاهر في هيدر الرئيسية بس، بنفس مقاس الأيقونات التانية
+        bar.addView(iconButton(R.drawable.ic_settings, R.string.settings,
+                v -> startActivity(new Intent(this, SettingsActivity.class))), roundParams(8));
         return bar;
     }
 
@@ -409,7 +411,7 @@ public class HomeActivity extends Activity {
         liveList = unique(liveList);
         rows.removeAllViews();
         addPosterRow("", R.string.continue_watching, continueItems(), -1, true);
-        addPosterRow("", R.string.most_watched, mostWatched(filmList, seriesList), -1, false);
+        addPosterRow("", R.string.most_watched, mostWatched(filmList, seriesList), 1, false);
         addPosterRow("", R.string.home_movies, filmList, 1, false);
         addPosterRow("", R.string.home_series, seriesList, 3, false);
         // مفيش كروت إعدادات/مصادر في آخر الرئيسية
@@ -595,6 +597,7 @@ public class HomeActivity extends Activity {
         LinearLayout line = new LinearLayout(this);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        line.setPadding(0, 0, dp(16), 0);
         scroller.addView(line, new LinearLayout.LayoutParams(-2, -2));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
         sp.topMargin = dp(6);
@@ -619,24 +622,44 @@ public class HomeActivity extends Activity {
         card.setContentDescription(c.name);
 
         android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
-        card.addView(frame, new LinearLayout.LayoutParams(-1, dp(126)));
+        card.addView(frame, new LinearLayout.LayoutParams(-1, dp(141)));
         ImageView poster = new ImageView(this);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         frame.addView(poster, new android.widget.FrameLayout.LayoutParams(-1, -1));
         poster.setBackgroundResource(R.drawable.bg_poster_placeholder);
-        if (c.logo != null && !c.logo.isEmpty()) ImageLoader.get().load(c.logo, poster, R.drawable.bg_poster_placeholder);
+        final TextView letter = new TextView(this);
+        letter.setGravity(Gravity.CENTER);
+        letter.setTextSize(28);
+        letter.setTextColor(getColor(R.color.text));
+        letter.setText(Avatar.letter(c.name));
+        letter.setBackgroundResource(R.drawable.bg_letter_tile);
+        letter.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Avatar.color(c.name)));
+        letter.setVisibility(View.GONE);
+        frame.addView(letter, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        if (c.logo != null && !c.logo.isEmpty()) {
+            final ImageView pv = poster;
+            ImageLoader.get().load(c.logo, poster, R.drawable.bg_poster_placeholder, new ImageLoader.OnFail() {
+                @Override public void onFail() {
+                    pv.setVisibility(View.GONE);
+                    letter.setVisibility(View.VISIBLE);
+                }
+            });
+        } else {
+            poster.setVisibility(View.GONE);
+            letter.setVisibility(View.VISIBLE);
+        }
 
         TextView name = text(0, 12, R.color.cream);
         name.setText(c.name);
         name.setTypeface(Ui.plex(this, 500));
-        name.setMaxLines(1);
+        name.setMaxLines(2);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         name.setGravity(Gravity.START);
         LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(-1, -2);
         nameParams.topMargin = dp(6);
         card.addView(name, nameParams);
 
-        TextView meta = text(0, 11, R.color.faint);
+        TextView meta = text(0, 12, R.color.text_dim);
         meta.setText(c.series ? getString(R.string.home_series) : c.vod ? getString(R.string.home_movies) : getString(R.string.home_live_008));
         meta.setGravity(Gravity.START);
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
