@@ -38,6 +38,9 @@ public class HomeActivity extends Activity {
     private LinearLayout nav;
     private TextView expiry;
     private boolean loading;
+    private View headerBar;
+    private boolean headerCollapsed;
+    private android.view.GestureDetector swipe;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -46,10 +49,16 @@ public class HomeActivity extends Activity {
         source = store.source(getIntent().getStringExtra(ChannelsActivity.EXTRA_SOURCE));
         if (source == null) { finish(); return; }
         setContentView(build());
+        swipe = BottomNav.swipe(this, BottomNav.TAB_HOME, source.id);
         playlist = store.loadPlaylist(source.id);
         rebuild();
         if (playlist == null) loadInBackground();
         checkSource();
+    }
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (swipe != null) swipe.onTouchEvent(e);
+        return super.dispatchTouchEvent(e);
     }
 
     @Override protected void onResume() {
@@ -72,6 +81,7 @@ public class HomeActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        watchHeader(scroll);
 
         LinearLayout inner = new LinearLayout(this);
         inner.setOrientation(LinearLayout.VERTICAL);
@@ -91,9 +101,35 @@ public class HomeActivity extends Activity {
         return root;
     }
 
+    /** الهيدر بيصغر مع السكرول وبيرجع لما تنزل لأول الصفحة. */
+    private void watchHeader(ScrollView scroll) {
+        final int full = dp(UiDimensions.HEADER);
+        scroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+            @Override public void onScrollChange(View v, int x, int y, int oldX, int oldY) {
+                boolean collapse = y > dp(16);
+                if (collapse == headerCollapsed || headerBar == null) return;
+                headerCollapsed = collapse;
+                android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofInt(
+                        headerBar.getLayoutParams().height, collapse ? 0 : full);
+                anim.setDuration(180);
+                anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+                    @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
+                        int h = (int) a.getAnimatedValue();
+                        ViewGroup.LayoutParams lp = headerBar.getLayoutParams();
+                        lp.height = h;
+                        headerBar.setLayoutParams(lp);
+                        headerBar.setAlpha(full == 0 ? 1f : h / (float) full);
+                    }
+                });
+                anim.start();
+            }
+        });
+    }
+
     /** الهيدر: اسم «يلا نشوف» يمين، وأربع أيقونات دايرية شمال (المفضلة، التحميل، البحث، التحديث). */
     private View header() {
         LinearLayout bar = new LinearLayout(this);
+        headerBar = bar;
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(14), dp(8), dp(14), dp(6));

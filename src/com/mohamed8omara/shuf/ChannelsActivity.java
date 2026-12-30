@@ -88,6 +88,7 @@ public class ChannelsActivity extends Activity {
     private final List<Channel> shown = new ArrayList<>();
     private final Map<String, String[]> epgCache = new HashMap<>();
     private int tab = 0;
+    private android.view.GestureDetector swipe;
     private String selectedCat = null;
     private String pendingCat = null;      // a category to open once the lists are built
     public static final String FAVORITES = "@favorites", RESUME = "@resume", RECENT = "@recent";
@@ -137,6 +138,7 @@ public class ChannelsActivity extends Activity {
         int active = tab == 0 ? BottomNav.TAB_LIVE : tab == 1 ? BottomNav.TAB_MOVIES
                 : tab == 3 ? BottomNav.TAB_SERIES : BottomNav.TAB_NONE;
         BottomNav.attach(this, active, source.id);
+        swipe = BottomNav.swipe(this, active, source.id);
         progress = findViewById(R.id.progress);
         status = findViewById(R.id.status);
         hide(R.id.btn_reload);   // التحديث في الهيدر، مش جنب البحث
@@ -269,6 +271,11 @@ public class ChannelsActivity extends Activity {
         if (previewSurface != null) previewPlayer.setVideoSurfaceView(previewSurface);
 
         if (getIntent().getBooleanExtra(EXTRA_RELOAD, false)) reloadPlaylist(); else load(false);
+    }
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (swipe != null) swipe.onTouchEvent(e);
+        return super.dispatchTouchEvent(e);
     }
 
     @Override
