@@ -9,3 +9,7 @@ libres/
 local.properties
 
 dist/
+keystore/*.jks
+keystore/*.keystore
+keystore/*.p12
+keystore/signing.properties

@@ -1,0 +1,6 @@
+# انسخ الملف ده لـ keystore/signing.properties (الملف الحقيقي مش بيتحفظ على الريبو)
+# وحط بيانات مفتاح التوقيع بتاع يلا نشوف. ده الملف اللي build.sh بيقراه.
+KS=/absolute/path/to/keystore/keystore.jks
+ALIAS=shuf
+KSPASS=كلمة-سر-المخزن
+KEYPASS=كلمة-سر-المفتاح

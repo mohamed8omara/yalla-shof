@@ -80,14 +80,32 @@ fi
 $BT/zipalign -f 4 build/app.apk build/app.aligned.apk
 
 echo "[6/6] sign"
-KS=${KS:-$HOME/keystore.jks}
+# بيانات التوقيع: متغيرات البيئة أولًا، وبعدها keystore/signing.properties (ملف محلي مش على الريبو)
+if [ -f keystore/signing.properties ]; then
+  # shellcheck disable=SC1091
+  . keystore/signing.properties
+fi
+KS=${KS:-$APP/keystore/keystore.jks}
+ALIAS=${ALIAS:-shuf}
 if [ ! -r "$KS" ]; then
-  printf '%s\n' 'Set KS to your signing keystore. See BUILD_REQUIREMENTS.md.' >&2
+  printf '%s\n' "Set KS to the signing keystore (see BUILD.md, قسم التوقيع)." >&2
   exit 1
 fi
-: "${KSPASS:?Set KSPASS to the keystore password}"
+: "${KSPASS:?Set KSPASS to the keystore password (see BUILD.md)}"
 KEYPASS=${KEYPASS:-$KSPASS}
 export KSPASS KEYPASS
-$BT/apksigner sign --ks "$KS" --ks-pass env:KSPASS --key-pass env:KEYPASS --out "$OUT" build/app.aligned.apk
+$BT/apksigner sign --ks "$KS" --ks-key-alias "$ALIAS" --ks-pass env:KSPASS --key-pass env:KEYPASS \
+  --out "$OUT" build/app.aligned.apk
 $BT/apksigner verify --print-certs "$OUT"
+
+# بصمة الشهادة: البناء بيفشل لو المفتاح اتغير، عشان التحديث فوق النسخ القديمة يفضل شغال
+PINNED=$(tr -d '[:space:]' < "$APP/keystore/fingerprint.txt" | tr 'A-Z' 'a-z')
+SIGNED=$($BT/apksigner verify --print-certs "$OUT" | awk -F': ' '/SHA-256 digest/ {print $2; exit}' | tr 'A-Z' 'a-z')
+if [ "$SIGNED" != "$PINNED" ]; then
+  printf '%s\n' "خطأ: الشهادة اللي اتوقّع بيها الملف ($SIGNED) مش نفس الشهادة المثبتة ($PINNED)." \
+    "الملف اتبنى بمفتاح غلط ومش هيتثبت فوق النسخة القديمة." >&2
+  rm -f "$OUT"
+  exit 1
+fi
+printf '%s\n' "التوقيع مطابق للبصمة المثبتة: $SIGNED"
 ls -l "$OUT"
